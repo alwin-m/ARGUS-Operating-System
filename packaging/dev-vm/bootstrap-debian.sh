@@ -41,6 +41,7 @@ sudo apt-get install -y --no-install-recommends \
     python3-pip \
     python3-pytest \
     python3-mypy \
+    python3-psutil \
     python3-pyside6.qtwidgets \
     python3-pyside6.qtcore \
     python3-pyside6.qtgui \

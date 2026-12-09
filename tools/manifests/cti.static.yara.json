@@ -1,0 +1,28 @@
+{
+  "id": "cti.static.yara",
+  "name": "YARA Static Pattern Matcher",
+  "version": "0.1.0",
+  "category": "cti",
+  "description": "Non-executing static malware and artifact rule matching using YARA inside a network-isolated bwrap sandbox.",
+  "network_mode": "PASSIVE_LOCAL",
+  "dependencies": {
+    "binaries": [
+      {
+        "name": "yara",
+        "debian_package": "yara"
+      }
+    ]
+  },
+  "self_test": {
+    "command": ["yara", "--version"],
+    "expected_exit_code": 0,
+    "timeout_seconds": 5,
+    "offline_safe": true
+  },
+  "sandbox": {
+    "isolator": "bwrap",
+    "allow_network": false,
+    "readonly_root": true,
+    "allowed_flags": ["-r", "-s", "-w"]
+  }
+}

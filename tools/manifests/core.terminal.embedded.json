@@ -1,0 +1,29 @@
+{
+  "id": "core.terminal.embedded",
+  "name": "Integrated Operator Terminal",
+  "version": "0.1.0",
+  "category": "core",
+  "description": "Embedded non-blocking subprocess command terminal inside the Megamind OS desktop shell.",
+  "network_mode": "PASSIVE_LOCAL",
+  "dependencies": {
+    "binaries": [
+      {
+        "name": "python3",
+        "debian_package": "python3"
+      }
+    ],
+    "python_modules": ["PySide6.QtCore"]
+  },
+  "self_test": {
+    "command": ["python3", "-c", "from PySide6.QtCore import QProcess; print('TERMINAL_OK')"],
+    "expected_exit_code": 0,
+    "expected_stdout_substring": "TERMINAL_OK",
+    "timeout_seconds": 5,
+    "offline_safe": true
+  },
+  "sandbox": {
+    "isolator": "none_internal_only",
+    "allow_network": false,
+    "readonly_root": true
+  }
+}

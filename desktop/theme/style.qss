@@ -1,0 +1,161 @@
+/* Megamind OS Desktop Shell Theme — Minimal, High-Contrast Intelligence Palette */
+
+QMainWindow, QWidget {
+    background-color: #0d1117;
+    color: #e6edf3;
+    font-family: "Segoe UI", "Inter", "Noto Sans", sans-serif;
+    font-size: 13px;
+}
+
+#TopBar {
+    background-color: #161b22;
+    border-bottom: 1px solid #30363d;
+}
+
+#BrandTitle {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    color: #58a6ff;
+}
+
+#BrandMotto {
+    font-size: 11px;
+    color: #8b949e;
+    letter-spacing: 0.5px;
+}
+
+#NavContainer {
+    background-color: #11161e;
+    border-right: 1px solid #30363d;
+}
+
+#NavRail {
+    background-color: #11161e;
+    border: none;
+    outline: none;
+    padding-top: 2px;
+}
+
+QProgressBar {
+    background-color: #090d13;
+    border: 1px solid #30363d;
+    border-radius: 6px;
+    text-align: center;
+    color: #e6edf3;
+    height: 22px;
+}
+
+QProgressBar::chunk {
+    background-color: #1f6feb;
+    border-radius: 5px;
+}
+
+#NavRail::item {
+    padding: 10px 14px;
+    margin: 2px 8px;
+    border-radius: 6px;
+    color: #c9d1d9;
+}
+
+#NavRail::item:selected {
+    background-color: #1f6feb;
+    color: #ffffff;
+    font-weight: 600;
+}
+
+#NavRail::item:hover:!selected {
+    background-color: #1c232e;
+}
+
+QGroupBox {
+    border: 1px solid #30363d;
+    border-radius: 6px;
+    margin-top: 12px;
+    padding: 12px;
+    font-weight: 600;
+    color: #e6edf3;
+}
+
+QGroupBox::title {
+    subcontrol-origin: margin;
+    left: 10px;
+    padding: 0 6px;
+    color: #8b949e;
+}
+
+QPushButton {
+    background-color: #21262d;
+    border: 1px solid #30363d;
+    border-radius: 6px;
+    padding: 6px 14px;
+    color: #e6edf3;
+}
+
+QPushButton:hover {
+    background-color: #30363d;
+    border-color: #8b949e;
+}
+
+QPushButton#PrimaryButton {
+    background-color: #1f6feb;
+    border-color: #388bfd;
+    color: #ffffff;
+    font-weight: 600;
+}
+
+QPushButton#PrimaryButton:hover {
+    background-color: #388bfd;
+}
+
+QLineEdit, QPlainTextEdit, QTextEdit {
+    background-color: #090d13;
+    border: 1px solid #30363d;
+    border-radius: 6px;
+    padding: 6px 8px;
+    color: #e6edf3;
+    font-family: "Cascadia Mono", "JetBrains Mono", "Consolas", monospace;
+    font-size: 12px;
+}
+
+QTableWidget {
+    background-color: #0d1117;
+    alternate-background-color: #121821;
+    gridline-color: #21262d;
+    border: 1px solid #30363d;
+    border-radius: 6px;
+}
+
+QHeaderView::section {
+    background-color: #161b22;
+    color: #8b949e;
+    border: none;
+    border-bottom: 1px solid #30363d;
+    padding: 6px 8px;
+    font-weight: 600;
+}
+
+#BadgeAvailable {
+    background-color: #122d1b;
+    color: #3fb950;
+    border: 1px solid #238636;
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-weight: 600;
+}
+
+#BadgeUnavailable {
+    background-color: #311518;
+    color: #f85149;
+    border: 1px solid #da3633;
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-weight: 600;
+}
+
+#ErrorPanel {
+    background-color: #1c1214;
+    border: 1px solid #da3633;
+    border-radius: 6px;
+    padding: 16px;
+}

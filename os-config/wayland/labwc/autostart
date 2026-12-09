@@ -1,0 +1,4 @@
+# Megamind OS Wayland (labwc) autostart
+# Launches the Qt 6 Intelligence Workstation on session start.
+
+megamind-session &

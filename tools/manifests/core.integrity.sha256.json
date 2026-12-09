@@ -1,0 +1,29 @@
+{
+  "id": "core.integrity.sha256",
+  "name": "Local File Integrity Hasher",
+  "version": "0.1.0",
+  "category": "evidence",
+  "description": "Non-executing local file inspection computing SHA-256, SHA-512, byte size, and file metadata.",
+  "network_mode": "PASSIVE_LOCAL",
+  "dependencies": {
+    "binaries": [
+      {
+        "name": "python3",
+        "debian_package": "python3"
+      }
+    ],
+    "python_modules": ["hashlib"]
+  },
+  "self_test": {
+    "command": ["python3", "-m", "core.integrity.hasher", "--self-test"],
+    "expected_exit_code": 0,
+    "expected_stdout_substring": "INTEGRITY_OK",
+    "timeout_seconds": 5,
+    "offline_safe": true
+  },
+  "sandbox": {
+    "isolator": "none_internal_only",
+    "allow_network": false,
+    "readonly_root": true
+  }
+}

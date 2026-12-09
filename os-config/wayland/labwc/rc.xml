@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<labwc_config>
+  <core>
+    <gap>0</gap>
+  </core>
+  <theme>
+    <name>Adwaita-dark</name>
+    <cornerRadius>4</cornerRadius>
+  </theme>
+  <keyboard>
+    <default/>
+  </keyboard>
+</labwc_config>

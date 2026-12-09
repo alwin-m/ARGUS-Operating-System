@@ -1,0 +1,29 @@
+{
+  "id": "core.system.telemetry",
+  "name": "System Monitor & Egress Telemetry",
+  "version": "0.1.0",
+  "category": "system",
+  "description": "Reads live CPU, memory, disk, firewall state, and network interfaces via psutil.",
+  "network_mode": "PASSIVE_LOCAL",
+  "dependencies": {
+    "binaries": [
+      {
+        "name": "python3",
+        "debian_package": "python3"
+      }
+    ],
+    "python_modules": ["psutil"]
+  },
+  "self_test": {
+    "command": ["python3", "-m", "desktop.sysmon.telemetry"],
+    "expected_exit_code": 0,
+    "expected_stdout_substring": "TELEMETRY_OK",
+    "timeout_seconds": 5,
+    "offline_safe": true
+  },
+  "sandbox": {
+    "isolator": "none_internal_only",
+    "allow_network": false,
+    "readonly_root": true
+  }
+}

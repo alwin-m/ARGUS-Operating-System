@@ -16,12 +16,14 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install dev tooling
-        run: python -m pip install --upgrade pip pytest ruff mypy
+        run: python -m pip install --upgrade pip pytest ruff mypy psutil PySide6-Essentials
       - name: Lint with ruff
         run: ruff check .
       - name: Typecheck with mypy
-        run: mypy intelligence desktop tools tests
+        run: mypy core/capability_registry core/integrity intelligence desktop tools tests
       - name: Run Python test suite
+        env:
+          QT_QPA_PLATFORM: offscreen
         run: pytest -v
 
   rust-core:

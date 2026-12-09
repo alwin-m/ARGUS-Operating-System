@@ -19,6 +19,7 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "-ra"
 
 [tool.ruff]
@@ -36,4 +37,5 @@ ignore = ["S101"]
 python_version = "3.11"
 strict = true
 warn_unused_configs = true
-mypy_path = ["core", "intelligence", "desktop", "tools"]
+mypy_path = ["."]
+ignore_missing_imports = false
