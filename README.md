@@ -1,10 +1,10 @@
-# VigilOS
+# Megamind OS
 
 > **Motto:** *Knowledge Before Action*  
-> **Working Codename:** `VigilOS`  
+> **Project:** Megamind Operating System (`MegamindOS`)  
 > **License:** GNU General Public License v3.0 or later (`GPL-3.0-or-later`)
 
-VigilOS is an open-source, Linux-based cyber intelligence and defensive security operating environment built on **Debian Stable** for legitimate cybersecurity research: OSINT, Cyber Threat Intelligence (CTI), network visibility, digital investigation, and defensive analysis.
+Megamind OS is an open-source, Linux-based cyber intelligence and defensive security operating environment built on **Debian Stable** for legitimate cybersecurity research: OSINT, Cyber Threat Intelligence (CTI), network visibility, digital investigation, and defensive analysis.
 
 ---
 
@@ -13,7 +13,7 @@ VigilOS is an open-source, Linux-based cyber intelligence and defensive security
 1. **No Fake UI / Zero Mock Output:** Every UI control is backed by a live capability registered in the **Capability Registry**. Features appear active only when their dependency checks and non-destructive `self_test` pass.
 2. **Scope Guard (Fail-Closed):** Any `ACTIVE_TARGET` operation requires an unlocked investigation Case with a matching, unexpired **Authorised Scope** entry and `AUTHORISED_ACTIVE` network mode. Passive public lookups require no target scope, and local static analyzers run offline inside `bubblewrap` (`--unshare-net`).
 3. **Evidence Integrity:** Every tool run is invoked via structured `execve` `argv` arrays (no shells), logged with UTC timestamps, hashed with SHA-256, and stored in per-case encrypted **SQLCipher** vaults.
-4. **Defensive & Legal Boundaries:** VigilOS excludes exploitation payloads, credential harvesting, covert persistence, or security-control evasion.
+4. **Defensive & Legal Boundaries:** Megamind OS excludes exploitation payloads, credential harvesting, covert persistence, or security-control evasion.
 
 ---
 

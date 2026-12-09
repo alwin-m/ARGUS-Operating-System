@@ -1,1 +1,1 @@
-"""VigilOS Intelligence modules package (OSINT, CTI, NetIntel, Reporting)."""
+"""Megamind OS Intelligence modules package (OSINT, CTI, NetIntel, Reporting)."""

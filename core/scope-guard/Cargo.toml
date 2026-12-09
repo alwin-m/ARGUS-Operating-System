@@ -1,9 +1,9 @@
 [package]
-name = "vigilos-scope-guard"
+name = "megamind-scope-guard"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Fail-closed Scope Guard policy engine for VigilOS"
+description = "Fail-closed Scope Guard policy engine for Megamind OS"
 
 [lints]
 workspace = true

@@ -1,10 +1,10 @@
-# Security Policy & Threat Model — VigilOS (Working Codename)
+# Security Policy & Threat Model — Megamind OS
 
 > **Status:** Stage 2 Threat Model & Security Requirements
 
 ## 1. Security Philosophy & Honest Limitations
 
-VigilOS is engineered to minimise unintended exposure, prevent accidental unauthorised network activity, and preserve forensic integrity of investigation records. **It does not claim to make a host impervious to compromise, anonymous against nation-state traffic correlation, or safe to run untrusted malware natively.**
+Megamind OS is engineered to minimise unintended exposure, prevent accidental unauthorised network activity, and preserve forensic integrity of investigation records. **It does not claim to make a host impervious to compromise, anonymous against nation-state traffic correlation, or safe to run untrusted malware natively.**
 
 Known boundaries and limitations:
 - **Not an anonymity/anti-forensics OS:** Unless explicitly paired with external routing (not included in Stage 1–10 core), `PASSIVE_PUBLIC` queries originate from the operator's host network and are visible to ISPs and queried services.
@@ -41,7 +41,7 @@ Known boundaries and limitations:
 
 ## 4. Prohibited Features
 
-Per project mandate, VigilOS will never include:
+Per project mandate, Megamind OS will never include:
 - Automated exploitation frameworks or payload generators
 - Credential harvesting, brute-force, or password-cracking modules
 - Covert persistence, C2, or security-control evasion tools
@@ -51,4 +51,4 @@ Per project mandate, VigilOS will never include:
 
 ## 5. Vulnerability Disclosure (Placeholder for Stage 13 Publication)
 
-Security issues in VigilOS (especially Scope Guard bypasses, sandbox escapes, or parser vulnerabilities) will be reported privately via GitHub Security Advisories once the public repository is initialized in Stage 3.
+Security issues in Megamind OS (especially Scope Guard bypasses, sandbox escapes, or parser vulnerabilities) will be reported privately via GitHub Security Advisories once the public repository is initialized in Stage 3.

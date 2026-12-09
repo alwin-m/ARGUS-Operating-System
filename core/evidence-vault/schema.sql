@@ -1,4 +1,4 @@
--- VigilOS Evidence Vault Schema (SQLite 3 / SQLCipher compatible)
+-- Megamind OS Evidence Vault Schema (SQLite 3 / SQLCipher compatible)
 -- Stage 2 Specification: Cases, Authorised Scopes, Tool Runs, Evidence, Entities, and Append-Only Audit Log.
 
 PRAGMA foreign_keys = ON;

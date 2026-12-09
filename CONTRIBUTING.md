@@ -1,6 +1,6 @@
-# Contributing to VigilOS
+# Contributing to Megamind OS
 
-Thank you for helping build VigilOS. Every contribution must uphold our core engineering and security standards.
+Thank you for helping build Megamind OS. Every contribution must uphold our core engineering and security standards.
 
 ## Non-Negotiable Rules
 

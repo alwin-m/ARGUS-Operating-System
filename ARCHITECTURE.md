@@ -1,7 +1,7 @@
-# System Architecture — VigilOS (Working Codename)
+# System Architecture — Megamind OS
 
-> **Status:** Stage 2 Specification (Drafted for review before Stage 3 repository initialization)  
-> **Working Codename:** `VigilOS` (final brand name to be locked prior to Stage 3 public repository creation)  
+> **Status:** Stage 2 Specification  
+> **Project Name:** `Megamind OS` (`MegamindOS`)  
 > **Motto:** *Knowledge Before Action*
 
 ---

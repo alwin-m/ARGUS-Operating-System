@@ -1,4 +1,4 @@
-# VigilOS Development Guide
+# Megamind OS Development Guide
 
 This guide explains how to prepare the **Debian Stable** development environment (recommended inside a VM when developing on Windows) and verify the repository locally.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# VigilOS Stage 3 Debian Stable Development VM Bootstrap Script
+# Megamind OS Stage 3 Debian Stable Development VM Bootstrap Script
 # Idempotent setup for building and testing Python, Rust, Wayland/Qt6, and live-build components.
 
 set -euo pipefail
@@ -12,7 +12,7 @@ fi
 # shellcheck source=/dev/null
 source /etc/os-release
 if [[ "${ID:-}" != "debian" ]]; then
-    echo "ERROR: Detected OS '${ID:-unknown}'. VigilOS targets Debian Stable." >&2
+    echo "ERROR: Detected OS '${ID:-unknown}'. Megamind OS targets Debian Stable." >&2
     exit 1
 fi
 

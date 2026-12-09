@@ -1,4 +1,4 @@
-//! VigilOS Scope Guard crate (Stage 3 skeleton).
+//! Megamind OS Scope Guard crate (Stage 3 skeleton).
 //! Full target parsing, DNS pinning, and policy matching are implemented in Stage 5.
 
 /// Global network state matching ARCHITECTURE.md Section 3.5.

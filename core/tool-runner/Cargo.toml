@@ -1,9 +1,9 @@
 [package]
-name = "vigilos-tool-runner"
+name = "megamind-tool-runner"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Sandboxed execve tool runner (bwrap) for VigilOS"
+description = "Sandboxed execve tool runner (bwrap) for Megamind OS"
 
 [lints]
 workspace = true

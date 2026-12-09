@@ -1,1 +1,1 @@
-"""VigilOS Curated Tool Manager package."""
+"""Megamind OS Curated Tool Manager package."""

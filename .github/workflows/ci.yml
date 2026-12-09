@@ -1,4 +1,4 @@
-name: VigilOS CI
+name: Megamind OS CI
 
 on:
   push:

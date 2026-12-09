@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://vigilos.local/schemas/capability-manifest.schema.json",
-  "title": "VigilOS Capability Manifest",
+  "$id": "https://megamindos.local/schemas/capability-manifest.schema.json",
+  "title": "Megamind OS Capability Manifest",
   "description": "Declarative contract for every UI capability and integrated tool. A feature is enabled in the UI only when all dependencies resolve and self_test succeeds.",
   "type": "object",
   "additionalProperties": false,

@@ -1,4 +1,4 @@
-//! VigilOS Sandboxed Tool Runner crate (Stage 3 skeleton).
+//! Megamind OS Sandboxed Tool Runner crate (Stage 3 skeleton).
 //! Bubblewrap execution and SHA-256 capture are implemented in Stage 5.
 
 /// Structured execution command avoiding shell string interpolation.

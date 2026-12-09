@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://vigilos.local/schemas/scope-policy.schema.json",
-  "title": "VigilOS Scope Guard Policy & Request Schema",
+  "$id": "https://megamindos.local/schemas/scope-policy.schema.json",
+  "title": "Megamind OS Scope Guard Policy & Request Schema",
   "description": "Defines authorised scope entries for a Case and the structured execution request evaluated by the Rust Scope Guard.",
   "type": "object",
   "additionalProperties": false,
