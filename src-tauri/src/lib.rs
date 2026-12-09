@@ -1,0 +1,137 @@
+mod db;
+mod fs_ops;
+mod sys_info;
+mod wallpaper;
+mod wsl;
+
+use db::{
+    init_db, load_snapshot, save_pinned_apps, save_preferences, save_shortcuts,
+    ArgusPreferences, ArgusStateSnapshot, DesktopShortcut,
+};
+use fs_ops::DirectoryListing;
+use rusqlite::Connection;
+use std::path::PathBuf;
+use std::sync::Mutex;
+use sys_info::{collect_host_metrics, detect_firefox, launch_firefox, FirefoxStatus, HostMetrics};
+use tauri::{Manager, State};
+use wsl::{detect_wsl_environment, execute_wsl_command, LinuxCommandResult, WslEnvironmentStatus};
+
+pub struct AppState {
+    pub db: Mutex<Connection>,
+    pub data_dir: PathBuf,
+}
+
+#[tauri::command]
+fn get_argus_state(state: State<'_, AppState>) -> Result<ArgusStateSnapshot, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    load_snapshot(&conn).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn update_preferences(state: State<'_, AppState>, prefs: ArgusPreferences) -> Result<(), String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    save_preferences(&conn, &prefs).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn update_shortcuts(
+    state: State<'_, AppState>,
+    shortcuts: Vec<DesktopShortcut>,
+) -> Result<(), String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    save_shortcuts(&conn, &shortcuts).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn update_pinned_apps(state: State<'_, AppState>, pins: Vec<String>) -> Result<(), String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    save_pinned_apps(&conn, &pins).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn check_wsl_environment() -> WslEnvironmentStatus {
+    detect_wsl_environment()
+}
+
+#[tauri::command]
+fn run_wsl_command(distro: String, command: String) -> Result<LinuxCommandResult, String> {
+    execute_wsl_command(&distro, &command)
+}
+
+#[tauri::command]
+fn get_host_metrics() -> HostMetrics {
+    collect_host_metrics()
+}
+
+#[tauri::command]
+fn get_firefox_status() -> FirefoxStatus {
+    detect_firefox()
+}
+
+#[tauri::command]
+fn open_firefox(url: Option<String>) -> Result<(), String> {
+    launch_firefox(url.as_deref())
+}
+
+#[tauri::command]
+fn fs_list_dir(path: String) -> Result<DirectoryListing, String> {
+    fs_ops::list_directory(&path)
+}
+
+#[tauri::command]
+fn fs_create_folder(parent: String, name: String) -> Result<String, String> {
+    fs_ops::create_folder(&parent, &name)
+}
+
+#[tauri::command]
+fn fs_delete_entry(path: String) -> Result<(), String> {
+    fs_ops::delete_entry(&path)
+}
+
+#[tauri::command]
+fn fs_rename_entry(path: String, new_name: String) -> Result<String, String> {
+    fs_ops::rename_entry(&path, &new_name)
+}
+
+#[tauri::command]
+fn import_custom_wallpaper(
+    state: State<'_, AppState>,
+    source_path: String,
+) -> Result<String, String> {
+    wallpaper::import_wallpaper(&source_path, &state.data_dir.join("wallpapers"))
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .setup(|app| {
+            let data_dir = app
+                .path()
+                .app_data_dir()
+                .unwrap_or_else(|_| std::env::temp_dir().join("argus-os"));
+            let conn = init_db(&data_dir.join("argus.db"))?;
+            app.manage(AppState {
+                db: Mutex::new(conn),
+                data_dir,
+            });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            get_argus_state,
+            update_preferences,
+            update_shortcuts,
+            update_pinned_apps,
+            check_wsl_environment,
+            run_wsl_command,
+            get_host_metrics,
+            get_firefox_status,
+            open_firefox,
+            fs_list_dir,
+            fs_create_folder,
+            fs_delete_entry,
+            fs_rename_entry,
+            import_custom_wallpaper,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running ARGUS OS");
+}

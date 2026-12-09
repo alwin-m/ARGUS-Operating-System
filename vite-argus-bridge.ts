@@ -1,0 +1,397 @@
+import { execFile } from 'node:child_process';
+import fs from 'node:fs';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import type { Plugin } from 'vite';
+
+const execFileAsync = promisify(execFile);
+
+const DEV_STATE_FILE = path.resolve(process.cwd(), 'argus-dev-state.json');
+
+interface DevState {
+  preferences: Record<string, unknown>;
+  shortcuts: Array<Record<string, unknown>>;
+  pinnedApps: string[];
+  workspaces: Array<{ id: string; name: string; sortOrder: number }>;
+  notifications: Array<Record<string, unknown>>;
+  bookmarks: Array<{ id: string; title: string; url: string }>;
+}
+
+const DEFAULT_STATE: DevState = {
+  preferences: {
+    theme: 'argus-dark',
+    accentColor: '#3b82f6',
+    wallpaperId: 'cosmos-nebula',
+    wallpaperMode: 'fill',
+    wallpaperCustomPath: null,
+    dockPosition: 'left',
+    dockSize: 52,
+    dockAutohide: false,
+    iconSize: 'medium',
+    clock24h: true,
+    fontSize: 13,
+    defaultBrowser: 'integrated',
+    searchEngine: 'duckduckgo',
+    homepage: 'https://duckduckgo.com',
+    activeWorkspaceId: 'ws-1',
+  },
+  shortcuts: [
+    { id: 'sc-terminal', label: 'Linux Terminal', kind: 'app', target: 'terminal', icon: 'terminal', x: 24, y: 24 },
+    { id: 'sc-files', label: 'File Explorer', kind: 'app', target: 'files', icon: 'folder', x: 24, y: 122 },
+    { id: 'sc-linux', label: 'Linux Environment', kind: 'app', target: 'linux-manager', icon: 'server', x: 24, y: 220 },
+    { id: 'sc-browser', label: 'ARGUS Browser', kind: 'app', target: 'browser', icon: 'globe', x: 24, y: 318 },
+  ],
+  pinnedApps: ['files', 'terminal', 'browser', 'linux-manager', 'system-monitor', 'settings'],
+  workspaces: [
+    { id: 'ws-1', name: 'Workspace 1', sortOrder: 0 },
+    { id: 'ws-2', name: 'Linux Dev', sortOrder: 1 },
+  ],
+  notifications: [
+    {
+      id: 'nt-welcome',
+      title: 'ARGUS OS Initialized',
+      body: 'Desktop environment loaded. Check Linux Environment for WSL2 status.',
+      level: 'info',
+      createdAt: new Date().toISOString(),
+      read: false,
+    },
+  ],
+  bookmarks: [
+    { id: 'bm-1', title: 'Ubuntu Tutorials', url: 'https://ubuntu.com/tutorials' },
+    { id: 'bm-2', title: 'Microsoft WSL Documentation', url: 'https://learn.microsoft.com/en-us/windows/wsl/' },
+  ],
+};
+
+function readDevState(): DevState {
+  try {
+    if (fs.existsSync(DEV_STATE_FILE)) {
+      return JSON.parse(fs.readFileSync(DEV_STATE_FILE, 'utf8')) as DevState;
+    }
+  } catch {
+    // Fallback to defaults if corrupted
+  }
+  fs.writeFileSync(DEV_STATE_FILE, JSON.stringify(DEFAULT_STATE, null, 2), 'utf8');
+  return structuredClone(DEFAULT_STATE);
+}
+
+function writeDevState(state: DevState): void {
+  fs.writeFileSync(DEV_STATE_FILE, JSON.stringify(state, null, 2), 'utf8');
+}
+
+function decodeWslBuffer(buf: Buffer): string {
+  if (buf.length >= 2 && ((buf[0] === 0xff && buf[1] === 0xfe) || buf.includes(0))) {
+    return buf.toString('utf16le').replace(/^\ufeff/, '').replace(/\0/g, '').trim();
+  }
+  return buf.toString('utf8').trim();
+}
+
+function parseWslList(raw: string) {
+  const distros: Array<{ name: string; state: string; version: number; isDefault: boolean }> = [];
+  for (const line of raw.split(/\r?\n/).slice(1)) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    const isDefault = trimmed.startsWith('*');
+    const parts = trimmed.replace(/^\*/, '').trim().split(/\s+/);
+    if (parts.length >= 3) {
+      const version = Number.parseInt(parts[parts.length - 1], 10) || 2;
+      const state = parts[parts.length - 2];
+      const name = parts.slice(0, -2).join(' ');
+      distros.push({ name, state, version, isDefault });
+    }
+  }
+  return distros;
+}
+
+async function detectWsl() {
+  try {
+    const res = await execFileAsync('wsl.exe', ['--status'], {
+      encoding: 'buffer',
+      env: { ...process.env, WSL_UTF8: '1' },
+    });
+    const outText = decodeWslBuffer(res.stdout as unknown as Buffer);
+    if (outText.toLowerCase().includes('is not installed')) {
+      return {
+        wslExecutableFound: true,
+        wslInstalled: false,
+        wsl2Supported: false,
+        ubuntuInstalled: false,
+        defaultDistro: null,
+        distros: [],
+        statusMessage: outText,
+        setupRequiredReason:
+          "Run 'wsl --install -d Ubuntu' in an Administrator PowerShell window, reboot Windows if prompted, then click Retry Detection.",
+      };
+    }
+    let distros: Array<{ name: string; state: string; version: number; isDefault: boolean }> = [];
+    try {
+      const listRes = await execFileAsync('wsl.exe', ['--list', '--verbose'], {
+        encoding: 'buffer',
+        env: { ...process.env, WSL_UTF8: '1' },
+      });
+      distros = parseWslList(decodeWslBuffer(listRes.stdout as unknown as Buffer));
+    } catch {
+      distros = [];
+    }
+    const defaultDistro = distros.find((d) => d.isDefault)?.name ?? distros[0]?.name ?? null;
+    const ubuntuInstalled = distros.some((d) => d.name.toLowerCase().includes('ubuntu'));
+    return {
+      wslExecutableFound: true,
+      wslInstalled: true,
+      wsl2Supported: true,
+      ubuntuInstalled,
+      defaultDistro,
+      distros,
+      statusMessage: outText || 'WSL2 is active.',
+      setupRequiredReason: ubuntuInstalled
+        ? null
+        : "WSL2 is enabled, but Ubuntu is not installed. Run 'wsl --install -d Ubuntu'.",
+    };
+  } catch (err: unknown) {
+    const e = err as { stdout?: Buffer; stderr?: Buffer; message?: string };
+    const msg = decodeWslBuffer(e.stderr ?? e.stdout ?? Buffer.from(e.message ?? 'WSL check failed'));
+    return {
+      wslExecutableFound: fs.existsSync('C:\\Windows\\System32\\wsl.exe'),
+      wslInstalled: false,
+      wsl2Supported: false,
+      ubuntuInstalled: false,
+      defaultDistro: null,
+      distros: [],
+      statusMessage: msg || 'Windows Subsystem for Linux is not installed.',
+      setupRequiredReason:
+        "Run 'wsl --install -d Ubuntu' in an Administrator PowerShell window, reboot Windows if prompted, then click Retry Detection.",
+    };
+  }
+}
+
+function detectFirefox() {
+  const localApp = process.env.LOCALAPPDATA ?? '';
+  const candidates = [
+    'C:\\Program Files\\Mozilla Firefox\\firefox.exe',
+    'C:\\Program Files (x86)\\Mozilla Firefox\\firefox.exe',
+    path.join(localApp, 'Mozilla Firefox', 'firefox.exe'),
+  ];
+  for (const exe of candidates) {
+    if (fs.existsSync(exe)) {
+      return {
+        installed: true,
+        executablePath: exe,
+        version: null,
+        installGuidance: 'Mozilla Firefox is installed and ready to launch.',
+      };
+    }
+  }
+  return {
+    installed: false,
+    executablePath: null,
+    version: null,
+    installGuidance:
+      "Mozilla Firefox is not installed on Windows. Install from https://www.mozilla.org/firefox/ or via 'winget install Mozilla.Firefox'.",
+  };
+}
+
+function isProtectedPath(target: string): boolean {
+  const lower = path.resolve(target).toLowerCase();
+  const blocked = ['c:\\windows', 'c:\\program files', 'c:\\program files (x86)', 'c:\\programdata'];
+  return blocked.some((p) => lower === p || lower.startsWith(`${p}\\`));
+}
+
+async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  }
+  const text = Buffer.concat(chunks).toString('utf8').trim();
+  return text ? (JSON.parse(text) as Record<string, unknown>) : {};
+}
+
+function sendJson(res: ServerResponse, status: number, payload: unknown): void {
+  res.statusCode = status;
+  res.setHeader('Content-Type', 'application/json');
+  res.end(JSON.stringify(payload));
+}
+
+export function argusDevBridgePlugin(): Plugin {
+  return {
+    name: 'argus-dev-bridge',
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        if (!req.url?.startsWith('/_argus_api/')) {
+          next();
+          return;
+        }
+        const route = req.url.split('?')[0].replace('/_argus_api/', '');
+        try {
+          const body = req.method === 'POST' ? await readJsonBody(req) : {};
+          if (route === 'state' && req.method === 'GET') {
+            sendJson(res, 200, readDevState());
+            return;
+          }
+          if (route === 'preferences' && req.method === 'POST') {
+            const state = readDevState();
+            state.preferences = body.prefs as Record<string, unknown>;
+            writeDevState(state);
+            sendJson(res, 200, { ok: true });
+            return;
+          }
+          if (route === 'shortcuts' && req.method === 'POST') {
+            const state = readDevState();
+            state.shortcuts = body.shortcuts as Array<Record<string, unknown>>;
+            writeDevState(state);
+            sendJson(res, 200, { ok: true });
+            return;
+          }
+          if (route === 'pins' && req.method === 'POST') {
+            const state = readDevState();
+            state.pinnedApps = body.pins as string[];
+            writeDevState(state);
+            sendJson(res, 200, { ok: true });
+            return;
+          }
+          if (route === 'workspaces' && req.method === 'POST') {
+            const state = readDevState();
+            state.workspaces = body.workspaces as Array<{ id: string; name: string; sortOrder: number }>;
+            writeDevState(state);
+            sendJson(res, 200, { ok: true });
+            return;
+          }
+          if (route === 'wsl/status') {
+            sendJson(res, 200, await detectWsl());
+            return;
+          }
+          if (route === 'wsl/exec') {
+            const distro = String(body.distro ?? '');
+            const command = String(body.command ?? '');
+            if (!distro || !command) {
+              sendJson(res, 400, { error: 'Distro and command required' });
+              return;
+            }
+            const out = await execFileAsync('wsl.exe', ['-d', distro, '--', 'bash', '-lc', command], {
+              encoding: 'buffer',
+              env: { ...process.env, WSL_UTF8: '1' },
+            });
+            sendJson(res, 200, {
+              distro,
+              command,
+              exitCode: 0,
+              stdout: decodeWslBuffer(out.stdout as unknown as Buffer),
+              stderr: decodeWslBuffer(out.stderr as unknown as Buffer),
+            });
+            return;
+          }
+          if (route === 'host/metrics') {
+            const home = os.homedir();
+            const totalMb = Math.round(os.totalmem() / (1024 * 1024));
+            const freeMb = Math.round(os.freemem() / (1024 * 1024));
+            sendJson(res, 200, {
+              hostname: os.hostname(),
+              osName: os.type(),
+              osVersion: os.release(),
+              cpuCount: os.cpus().length,
+              cpuUsagePercent: Number(((os.loadavg()[0] || 0.25) * 10).toFixed(1)),
+              memoryUsedMb: totalMb - freeMb,
+              memoryTotalMb: totalMb,
+              userHome: home,
+              desktopDir: path.join(home, 'Desktop'),
+              documentsDir: path.join(home, 'Documents'),
+              downloadsDir: path.join(home, 'Downloads'),
+            });
+            return;
+          }
+          if (route === 'firefox/status') {
+            sendJson(res, 200, detectFirefox());
+            return;
+          }
+          if (route === 'firefox/launch') {
+            const status = detectFirefox();
+            if (!status.installed || !status.executablePath) {
+              sendJson(res, 404, { error: status.installGuidance });
+              return;
+            }
+            const url = typeof body.url === 'string' && /^https?:\/\//.test(body.url) ? [body.url] : [];
+            execFile(status.executablePath, url);
+            sendJson(res, 200, { ok: true });
+            return;
+          }
+          if (route === 'fs/list') {
+            const target = String(body.path ?? process.cwd());
+            const resolved = path.resolve(target);
+            const items = fs.readdirSync(resolved, { withFileTypes: true });
+            const entries = items
+              .map((dirent) => {
+                const full = path.join(resolved, dirent.name);
+                try {
+                  const st = fs.statSync(full);
+                  return {
+                    name: dirent.name,
+                    path: full,
+                    isDir: dirent.isDirectory(),
+                    sizeBytes: dirent.isDirectory() ? 0 : st.size,
+                    modifiedEpochMs: Math.round(st.mtimeMs),
+                  };
+                } catch {
+                  return null;
+                }
+              })
+              .filter((item): item is NonNullable<typeof item> => item !== null)
+              .sort((a, b) => Number(b.isDir) - Number(a.isDir) || a.name.localeCompare(b.name));
+
+            const parent = path.dirname(resolved);
+            sendJson(res, 200, {
+              path: resolved,
+              parentPath: parent !== resolved ? parent : null,
+              entries,
+            });
+            return;
+          }
+          if (route === 'fs/mkdir') {
+            const parent = String(body.parent ?? '');
+            const name = String(body.name ?? '').trim();
+            if (!name || /[\\/:]/.test(name)) {
+              sendJson(res, 400, { error: 'Invalid folder name' });
+              return;
+            }
+            const target = path.join(parent, name);
+            if (isProtectedPath(target)) {
+              sendJson(res, 403, { error: 'Protected path refused' });
+              return;
+            }
+            fs.mkdirSync(target);
+            sendJson(res, 200, { path: target });
+            return;
+          }
+          if (route === 'fs/rename') {
+            const target = String(body.path ?? '');
+            const newName = String(body.newName ?? '').trim();
+            if (!newName || /[\\/:]/.test(newName)) {
+              sendJson(res, 400, { error: 'Invalid target name' });
+              return;
+            }
+            const dst = path.join(path.dirname(target), newName);
+            if (isProtectedPath(target) || isProtectedPath(dst)) {
+              sendJson(res, 403, { error: 'Protected path refused' });
+              return;
+            }
+            fs.renameSync(target, dst);
+            sendJson(res, 200, { path: dst });
+            return;
+          }
+          if (route === 'fs/delete') {
+            const target = String(body.path ?? '');
+            if (isProtectedPath(target)) {
+              sendJson(res, 403, { error: 'Protected path refused' });
+              return;
+            }
+            fs.rmSync(target, { recursive: true, force: false });
+            sendJson(res, 200, { ok: true });
+            return;
+          }
+          sendJson(res, 404, { error: `Unknown API route: ${route}` });
+        } catch (err: unknown) {
+          sendJson(res, 500, { error: err instanceof Error ? err.message : String(err) });
+        }
+      });
+    },
+  };
+}

@@ -1,0 +1,126 @@
+import type {
+  ArgusPreferences,
+  ArgusStateSnapshot,
+  DesktopShortcut,
+  DirectoryListing,
+  FirefoxStatus,
+  HostMetrics,
+  LinuxCommandResult,
+  WorkspaceItem,
+  WslEnvironmentStatus,
+} from '../types/argus';
+
+declare global {
+  interface Window {
+    __TAURI_INTERNALS__?: unknown;
+  }
+}
+
+export function isTauriRuntime(): boolean {
+  return typeof window !== 'undefined' && Boolean(window.__TAURI_INTERNALS__);
+}
+
+async function tauriInvoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  const { invoke } = await import('@tauri-apps/api/core');
+  return invoke<T>(cmd, args);
+}
+
+async function apiPost<T>(endpoint: string, body: Record<string, unknown> = {}): Promise<T> {
+  const res = await fetch(`/_argus_api/${endpoint}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = (await res.json()) as T & { error?: string };
+  if (!res.ok) {
+    throw new Error(data.error ?? `Request failed (${res.status})`);
+  }
+  return data;
+}
+
+async function apiGet<T>(endpoint: string): Promise<T> {
+  const res = await fetch(`/_argus_api/${endpoint}`);
+  const data = (await res.json()) as T & { error?: string };
+  if (!res.ok) {
+    throw new Error(data.error ?? `Request failed (${res.status})`);
+  }
+  return data;
+}
+
+export const argusBridge = {
+  runtimeLabel(): string {
+    return isTauriRuntime() ? 'Tauri 2 Native (Rust + SQLite)' : 'Vite Dev Bridge (Local Node + WSL2 IPC)';
+  },
+
+  async getState(): Promise<ArgusStateSnapshot> {
+    if (isTauriRuntime()) return tauriInvoke<ArgusStateSnapshot>('get_argus_state');
+    return apiGet<ArgusStateSnapshot>('state');
+  },
+
+  async savePreferences(prefs: ArgusPreferences): Promise<void> {
+    if (isTauriRuntime()) return tauriInvoke<void>('update_preferences', { prefs });
+    await apiPost('preferences', { prefs });
+  },
+
+  async saveShortcuts(shortcuts: DesktopShortcut[]): Promise<void> {
+    if (isTauriRuntime()) return tauriInvoke<void>('update_shortcuts', { shortcuts });
+    await apiPost('shortcuts', { shortcuts });
+  },
+
+  async savePinnedApps(pins: string[]): Promise<void> {
+    if (isTauriRuntime()) return tauriInvoke<void>('update_pinned_apps', { pins });
+    await apiPost('pins', { pins });
+  },
+
+  async saveWorkspaces(workspaces: WorkspaceItem[]): Promise<void> {
+    if (isTauriRuntime()) return; // Phase 9 Rust table hook
+    await apiPost('workspaces', { workspaces });
+  },
+
+  async checkWslEnvironment(): Promise<WslEnvironmentStatus> {
+    if (isTauriRuntime()) return tauriInvoke<WslEnvironmentStatus>('check_wsl_environment');
+    return apiGet<WslEnvironmentStatus>('wsl/status');
+  },
+
+  async runWslCommand(distro: string, command: string): Promise<LinuxCommandResult> {
+    if (isTauriRuntime()) return tauriInvoke<LinuxCommandResult>('run_wsl_command', { distro, command });
+    return apiPost<LinuxCommandResult>('wsl/exec', { distro, command });
+  },
+
+  async getHostMetrics(): Promise<HostMetrics> {
+    if (isTauriRuntime()) return tauriInvoke<HostMetrics>('get_host_metrics');
+    return apiGet<HostMetrics>('host/metrics');
+  },
+
+  async getFirefoxStatus(): Promise<FirefoxStatus> {
+    if (isTauriRuntime()) return tauriInvoke<FirefoxStatus>('get_firefox_status');
+    return apiGet<FirefoxStatus>('firefox/status');
+  },
+
+  async launchFirefox(url?: string): Promise<void> {
+    if (isTauriRuntime()) return tauriInvoke<void>('open_firefox', { url: url ?? null });
+    await apiPost('firefox/launch', { url });
+  },
+
+  async listDirectory(path: string): Promise<DirectoryListing> {
+    if (isTauriRuntime()) return tauriInvoke<DirectoryListing>('fs_list_dir', { path });
+    return apiPost<DirectoryListing>('fs/list', { path });
+  },
+
+  async createFolder(parent: string, name: string): Promise<string> {
+    if (isTauriRuntime()) return tauriInvoke<string>('fs_create_folder', { parent, name });
+    const out = await apiPost<{ path: string }>('fs/mkdir', { parent, name });
+    return out.path;
+  },
+
+  async renameEntry(path: string, newName: string): Promise<string> {
+    if (isTauriRuntime()) return tauriInvoke<string>('fs_rename_entry', { path, newName });
+    const out = await apiPost<{ path: string }>('fs/rename', { path, newName });
+    return out.path;
+  },
+
+  async deleteEntry(path: string): Promise<void> {
+    if (isTauriRuntime()) return tauriInvoke<void>('fs_delete_entry', { path });
+    await apiPost('fs/delete', { path });
+  },
+};

@@ -31,6 +31,14 @@ cases/
 packaging/live-build/work/
 packaging/live-build/cache/
 
+# Node / Frontend / Tauri
+node_modules/
+dist-web/
+src-tauri/target/
+*.msi
+*.nsis
+argus-dev-state.json
+
 # OS / Editor artifacts
 .DS_Store
 Thumbs.db

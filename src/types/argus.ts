@@ -1,0 +1,147 @@
+export type ThemeMode = 'argus-dark' | 'argus-light';
+export type WallpaperMode = 'fill' | 'fit' | 'stretch' | 'center' | 'tile';
+export type DockPosition = 'left' | 'bottom';
+export type IconSize = 'small' | 'medium' | 'large';
+
+export type AppId =
+  | 'terminal'
+  | 'files'
+  | 'browser'
+  | 'linux-manager'
+  | 'system-monitor'
+  | 'settings'
+  | 'app-center';
+
+export interface ArgusPreferences {
+  theme: ThemeMode;
+  accentColor: string;
+  wallpaperId: string;
+  wallpaperMode: WallpaperMode;
+  wallpaperCustomPath: string | null;
+  dockPosition: DockPosition;
+  dockSize: number;
+  dockAutohide: boolean;
+  iconSize: IconSize;
+  clock24h: boolean;
+  fontSize: number;
+  defaultBrowser: 'integrated' | 'firefox';
+  searchEngine: 'duckduckgo' | 'startpage' | 'google';
+  homepage: string;
+  activeWorkspaceId: string;
+}
+
+export interface DesktopShortcut {
+  id: string;
+  label: string;
+  kind: 'app' | 'folder' | 'url';
+  target: string;
+  icon: string;
+  x: number;
+  y: number;
+}
+
+export interface WorkspaceItem {
+  id: string;
+  name: string;
+  sortOrder: number;
+}
+
+export interface NotificationItem {
+  id: string;
+  title: string;
+  body: string;
+  level: 'info' | 'success' | 'warning' | 'error';
+  createdAt: string;
+  read: boolean;
+}
+
+export interface BookmarkItem {
+  id: string;
+  title: string;
+  url: string;
+}
+
+export interface ArgusStateSnapshot {
+  preferences: ArgusPreferences;
+  shortcuts: DesktopShortcut[];
+  pinnedApps: string[];
+  workspaces: WorkspaceItem[];
+  notifications: NotificationItem[];
+  bookmarks: BookmarkItem[];
+}
+
+export interface WslDistroInfo {
+  name: string;
+  state: string;
+  version: number;
+  isDefault: boolean;
+}
+
+export interface WslEnvironmentStatus {
+  wslExecutableFound: boolean;
+  wslInstalled: boolean;
+  wsl2Supported: boolean;
+  ubuntuInstalled: boolean;
+  defaultDistro: string | null;
+  distros: WslDistroInfo[];
+  statusMessage: string;
+  setupRequiredReason: string | null;
+}
+
+export interface LinuxCommandResult {
+  distro: string;
+  command: string;
+  exitCode: number;
+  stdout: string;
+  stderr: string;
+}
+
+export interface HostMetrics {
+  hostname: string;
+  osName: string;
+  osVersion: string;
+  cpuCount: number;
+  cpuUsagePercent: number;
+  memoryUsedMb: number;
+  memoryTotalMb: number;
+  userHome: string;
+  desktopDir: string;
+  documentsDir: string;
+  downloadsDir: string;
+}
+
+export interface FirefoxStatus {
+  installed: boolean;
+  executablePath: string | null;
+  version: string | null;
+  installGuidance: string;
+}
+
+export interface FileEntry {
+  name: string;
+  path: string;
+  isDir: boolean;
+  sizeBytes: number;
+  modifiedEpochMs: number;
+}
+
+export interface DirectoryListing {
+  path: string;
+  parentPath: string | null;
+  entries: FileEntry[];
+}
+
+export interface WindowInstance {
+  windowId: string;
+  appId: AppId;
+  title: string;
+  workspaceId: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  minimized: boolean;
+  maximized: boolean;
+  zIndex: number;
+  initialData?: Record<string, string>;
+}

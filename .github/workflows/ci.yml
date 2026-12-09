@@ -1,4 +1,4 @@
-name: Megamind OS CI
+name: ARGUS OS CI
 
 on:
   push:
@@ -7,44 +7,30 @@ on:
     branches: [main]
 
 jobs:
-  python-and-specs:
-    name: Python Lint, Typecheck & Tests
+  argus-frontend:
+    name: ARGUS Frontend (TypeScript, Vitest & Vite Build)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-node@v4
         with:
-          python-version: "3.12"
-      - name: Install dev tooling
-        run: python -m pip install --upgrade pip pytest ruff mypy psutil PySide6-Essentials
-      - name: Lint with ruff
-        run: ruff check .
-      - name: Typecheck with mypy
-        run: mypy core/capability_registry core/integrity intelligence desktop tools tests
-      - name: Run Python test suite
-        env:
-          QT_QPA_PLATFORM: offscreen
-        run: pytest -v
+          node-version: "20"
+          cache: "npm"
+      - name: Install dependencies
+        run: npm ci
+      - name: Run Vitest unit & UI tests
+        run: npm test
+      - name: Typecheck and build production bundle
+        run: npm run build
 
-  rust-core:
-    name: Rust Core Workspace (fmt, clippy, test)
-    runs-on: ubuntu-latest
+  argus-rust-backend:
+    name: ARGUS Tauri 2 Rust Backend (Windows)
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: src-tauri
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
-      - name: Check formatting
-        run: cargo fmt --all -- --check
-      - name: Run clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Run Rust unit tests
-        run: cargo test --workspace
-
-  shell-scripts:
-    name: ShellCheck Bootstrap & Hooks
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Run ShellCheck
-        run: shellcheck packaging/dev-vm/*.sh
+        run: cargo test
