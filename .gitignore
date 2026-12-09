@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+
+# Rust
+target/
+**/*.rs.bk
+
+# Case vaults & local sensitive data (never commit evidence DBs or keys)
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.key
+cases/
+
+# Debian packaging & ISO build artifacts
+*.deb
+*.changes
+*.buildinfo
+*.iso
+packaging/live-build/work/
+packaging/live-build/cache/
+
+# OS / Editor artifacts
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/

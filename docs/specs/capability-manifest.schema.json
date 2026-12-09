@@ -1,0 +1,172 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vigilos.local/schemas/capability-manifest.schema.json",
+  "title": "VigilOS Capability Manifest",
+  "description": "Declarative contract for every UI capability and integrated tool. A feature is enabled in the UI only when all dependencies resolve and self_test succeeds.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name",
+    "version",
+    "category",
+    "description",
+    "network_mode",
+    "dependencies",
+    "self_test",
+    "sandbox"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9._-]{2,63}$",
+      "description": "Unique dot/dash identifier, e.g. 'osint.dns.dig' or 'netintel.nmap.inventory'."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 80
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "core",
+        "osint",
+        "cti",
+        "netintel",
+        "evidence",
+        "reporting",
+        "system"
+      ]
+    },
+    "description": {
+      "type": "string",
+      "minLength": 10,
+      "maxLength": 400
+    },
+    "network_mode": {
+      "type": "string",
+      "enum": [
+        "PASSIVE_LOCAL",
+        "PASSIVE_PUBLIC",
+        "ACTIVE_TARGET"
+      ],
+      "description": "PASSIVE_LOCAL runs offline; PASSIVE_PUBLIC uses public registries; ACTIVE_TARGET requires Case Authorised Scope."
+    },
+    "disclosed_endpoints": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 3
+      },
+      "description": "Mandatory human-readable list of external services contacted when network_mode is PASSIVE_PUBLIC."
+    },
+    "dependencies": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["binaries"],
+      "properties": {
+        "binaries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "debian_package"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "debian_package": { "type": "string", "minLength": 1 },
+              "min_version": { "type": "string" },
+              "optional": { "type": "boolean", "default": false }
+            }
+          }
+        },
+        "python_modules": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "files": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "self_test": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["command", "timeout_seconds", "offline_safe"],
+      "properties": {
+        "command": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" },
+          "description": "Exact execve argv vector for deterministic non-destructive self-test."
+        },
+        "expected_exit_code": {
+          "type": "integer",
+          "default": 0
+        },
+        "expected_stdout_substring": {
+          "type": "string"
+        },
+        "timeout_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30
+        },
+        "offline_safe": {
+          "type": "boolean",
+          "const": true,
+          "description": "Self-tests must never require live internet connectivity."
+        }
+      }
+    },
+    "sandbox": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["isolator", "allow_network", "readonly_root"],
+      "properties": {
+        "isolator": {
+          "type": "string",
+          "enum": ["bwrap", "none_internal_only"]
+        },
+        "allow_network": {
+          "type": "boolean"
+        },
+        "readonly_root": {
+          "type": "boolean"
+        },
+        "allowed_flags": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Explicit CLI flags permitted by Scope Guard for external binaries."
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "network_mode": { "const": "PASSIVE_LOCAL" } }
+      },
+      "then": {
+        "properties": {
+          "sandbox": {
+            "properties": { "allow_network": { "const": false } }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "network_mode": { "const": "PASSIVE_PUBLIC" } }
+      },
+      "then": {
+        "required": ["disclosed_endpoints"]
+      }
+    }
+  ]
+}

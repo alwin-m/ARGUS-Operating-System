@@ -1,0 +1,48 @@
+name: VigilOS CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  python-and-specs:
+    name: Python Lint, Typecheck & Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dev tooling
+        run: python -m pip install --upgrade pip pytest ruff mypy
+      - name: Lint with ruff
+        run: ruff check .
+      - name: Typecheck with mypy
+        run: mypy intelligence desktop tools tests
+      - name: Run Python test suite
+        run: pytest -v
+
+  rust-core:
+    name: Rust Core Workspace (fmt, clippy, test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Run clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Run Rust unit tests
+        run: cargo test --workspace
+
+  shell-scripts:
+    name: ShellCheck Bootstrap & Hooks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run ShellCheck
+        run: shellcheck packaging/dev-vm/*.sh

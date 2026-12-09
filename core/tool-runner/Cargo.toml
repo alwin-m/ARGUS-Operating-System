@@ -1,0 +1,9 @@
+[package]
+name = "vigilos-tool-runner"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Sandboxed execve tool runner (bwrap) for VigilOS"
+
+[lints]
+workspace = true
