@@ -1,5 +1,6 @@
 mod db;
 mod fs_ops;
+mod security;
 mod sys_info;
 mod wallpaper;
 mod wsl;
@@ -12,6 +13,7 @@ use fs_ops::DirectoryListing;
 use rusqlite::Connection;
 use std::path::PathBuf;
 use std::sync::Mutex;
+use security::{query_windows_events, SecurityEventsResponse};
 use sys_info::{
     collect_host_metrics, detect_firefox, launch_firefox, probe_http_url, FirefoxStatus,
     HostMetrics, UrlProbeResult,
@@ -97,6 +99,11 @@ fn open_native_webview(app: tauri::AppHandle, url: String) -> Result<(), String>
 }
 
 #[tauri::command]
+fn get_security_events(limit_per_channel: Option<usize>) -> SecurityEventsResponse {
+    query_windows_events(limit_per_channel.unwrap_or(20))
+}
+
+#[tauri::command]
 fn fs_list_dir(path: String) -> Result<DirectoryListing, String> {
     fs_ops::list_directory(&path)
 }
@@ -151,6 +158,7 @@ pub fn run() {
             open_firefox,
             probe_url,
             open_native_webview,
+            get_security_events,
             fs_list_dir,
             fs_create_folder,
             fs_delete_entry,

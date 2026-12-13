@@ -1,4 +1,4 @@
-import { Activity, Folder, Globe, LayoutGrid, Server, Settings, Terminal } from 'lucide-react';
+import { Activity, Folder, Globe, LayoutGrid, Server, Settings, ShieldCheck, Terminal } from 'lucide-react';
 
 interface AppIconProps {
   name: string;
@@ -17,6 +17,8 @@ export function AppIcon({ name, size = 20 }: AppIconProps) {
       return <Server size={size} />;
     case 'activity':
       return <Activity size={size} />;
+    case 'shield':
+      return <ShieldCheck size={size} />;
     case 'settings':
       return <Settings size={size} />;
     default:

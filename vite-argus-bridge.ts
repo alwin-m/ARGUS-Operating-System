@@ -43,7 +43,7 @@ const DEFAULT_STATE: DevState = {
     { id: 'sc-linux', label: 'Linux Environment', kind: 'app', target: 'linux-manager', icon: 'server', x: 28, y: 224 },
     { id: 'sc-browser', label: 'ARGUS Browser', kind: 'app', target: 'browser', icon: 'globe', x: 28, y: 324 },
   ],
-  pinnedApps: ['files', 'terminal', 'browser', 'linux-manager', 'system-monitor', 'settings'],
+  pinnedApps: ['files', 'terminal', 'browser', 'linux-manager', 'system-monitor', 'security-center', 'settings'],
   workspaces: [
     { id: 'ws-1', name: 'Workspace 1', sortOrder: 0 },
     { id: 'ws-2', name: 'Linux Dev', sortOrder: 1 },
@@ -382,6 +382,63 @@ export function argusDevBridgePlugin(): Plugin {
             const args = exe.toLowerCase().includes('firefox') ? [targetUrl] : [`--app=${targetUrl}`];
             execFile(exe, args);
             sendJson(res, 200, { ok: true, launched: path.basename(exe) });
+            return;
+          }
+          if (route === 'security/events') {
+            const limit = Number(body.limitPerChannel ?? 20);
+            const channelsToQuery = ['System', 'Application', 'Security'];
+            const channels: Array<{ channel: string; accessible: boolean; error: string | null; eventCount: number }> = [];
+            const events: Array<{
+              recordId: string;
+              channel: string;
+              eventId: number;
+              level: string;
+              provider: string;
+              computer: string;
+              timeCreated: string;
+            }> = [];
+
+            const extractTag = (chunk: string, tag: string) => {
+              const m = chunk.match(new RegExp(`<${tag}[^>]*>([^<]*)</${tag}>`));
+              return m ? m[1].trim() : '';
+            };
+            const extractAttr = (chunk: string, tag: string, attr: string) => {
+              const m = chunk.match(new RegExp(`<${tag}[^>]*\\s${attr}=['"]([^'"]*)['"]`));
+              return m ? m[1] : '';
+            };
+            const mapLevel = (code: string) =>
+              ({ '1': 'Critical', '2': 'Error', '3': 'Warning', '4': 'Information', '0': 'Information', '5': 'Verbose' }[
+                code
+              ] ?? `Level ${code}`);
+
+            for (const ch of channelsToQuery) {
+              try {
+                const out = await execFileAsync('wevtutil', ['qe', ch, `/c:${limit}`, '/rd:true', '/f:xml'], {
+                  encoding: 'utf8',
+                });
+                const chunks = out.stdout.split('<Event ').slice(1);
+                for (const c of chunks) {
+                  events.push({
+                    recordId: extractTag(c, 'EventRecordID'),
+                    channel: extractTag(c, 'Channel') || ch,
+                    eventId: Number.parseInt(extractTag(c, 'EventID'), 10) || 0,
+                    level: mapLevel(extractTag(c, 'Level')),
+                    provider: extractAttr(c, 'Provider', 'Name'),
+                    computer: extractTag(c, 'Computer'),
+                    timeCreated: extractAttr(c, 'TimeCreated', 'SystemTime'),
+                  });
+                }
+                channels.push({ channel: ch, accessible: true, error: null, eventCount: chunks.length });
+              } catch (err: unknown) {
+                const msg = (err as { stderr?: string; message?: string }).stderr ?? (err as Error).message ?? '';
+                const friendly = msg.toLowerCase().includes('access is denied')
+                  ? 'Access denied (requires elevated Administrator privileges)'
+                  : msg.trim() || 'Query failed';
+                channels.push({ channel: ch, accessible: false, error: friendly, eventCount: 0 });
+              }
+            }
+            events.sort((a, b) => b.timeCreated.localeCompare(a.timeCreated));
+            sendJson(res, 200, { channels, events, collectedAt: new Date().toISOString() });
             return;
           }
           if (route === 'fs/list') {

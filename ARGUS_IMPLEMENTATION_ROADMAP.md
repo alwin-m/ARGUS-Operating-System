@@ -41,9 +41,11 @@ Status legend: `[DONE]` · `[IN PROGRESS]` · `[NEXT]` · `[PLANNED]` · `[BLOCK
 - `[PLANNED]` Login Screen, Session Lock (`Win/Ctrl+L`), Logout, Guest Mode (ephemeral temp storage cleared on exit), Boot & Shutdown / Restart UI
 
 ## Milestone 4 — System Monitor, Security Center & Productivity Apps (Sprint 4)
-- `[PLANNED]` System Monitor: Live auto-refresh, disk usage, running process table, configurable resource alerts, safe process termination
-- `[PLANNED]` Security Center: Active permissions, network activity log, security events log, encryption & VM isolation status
-- `[PLANNED]` Built-in Apps: Text Editor, Task Manager, Media Player, Application Center (Ubuntu APT search/install via WSL2 when WSL2 is enabled)
+- `[DONE]` **Palantir Open-Source Research & License Audit:** Evaluated 5 Palantir repos -> [ARGUS_OPEN_SOURCE_INTEGRATION_REPORT.md](ARGUS_OPEN_SOURCE_INTEGRATION_REPORT.md) & [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+- `[DONE]` **System Monitor (Performance Visualization):** Live 2s host telemetry sampling + zero-dependency SVG CPU/Memory time-series charts (`PerformanceChart.tsx`, `SystemMonitorApp.tsx`)
+- `[DONE]` **Security Center (Defensive Event Visibility):** Real `wevtutil` Windows Event Log querying (`System`, `Application`, `Security` with honest privilege checks) + Palantir WEF MIT taxonomy (`SecurityCenterApp.tsx`, `wefTaxonomy.ts`, `src-tauri/src/security.rs`)
+- `[PLANNED]` System Monitor: Running process table, configurable resource alerts, safe process termination
+- `[PLANNED]` Built-in Apps: Text Editor, Task Manager, Media Player, Application Center (Ubuntu APT search/install via WSL2 when WSL2 is enabled; `python-lsp/python-lsp-server` recommended for Python IDE)
 
 ## Milestone 5 — Native Compilation, Virtualization & Updates (Sprint 5)
 - `[BLOCKED ON HOST]` Compile native Tauri 2 `.exe` / `.msi` once `rustup` + Microsoft C++ Build Tools are installed

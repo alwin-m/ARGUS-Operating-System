@@ -11,6 +11,7 @@ export type AppId =
   | 'browser'
   | 'linux-manager'
   | 'system-monitor'
+  | 'security-center'
   | 'settings'
   | 'app-center';
 
@@ -149,6 +150,29 @@ export interface BrowserHistoryItem {
   url: string;
   title: string;
   visitedAt: string;
+}
+
+export interface WindowsSecurityEvent {
+  recordId: string;
+  channel: string;
+  eventId: number;
+  level: string;
+  provider: string;
+  computer: string;
+  timeCreated: string;
+}
+
+export interface EventChannelStatus {
+  channel: string;
+  accessible: boolean;
+  error: string | null;
+  eventCount: number;
+}
+
+export interface SecurityEventsResponse {
+  channels: EventChannelStatus[];
+  events: WindowsSecurityEvent[];
+  collectedAt: string;
 }
 
 export interface WindowInstance {

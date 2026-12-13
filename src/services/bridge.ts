@@ -6,6 +6,7 @@ import type {
   FirefoxStatus,
   HostMetrics,
   LinuxCommandResult,
+  SecurityEventsResponse,
   UrlProbeResult,
   WorkspaceItem,
   WslEnvironmentStatus,
@@ -111,6 +112,13 @@ export const argusBridge = {
   async openBrowserWindow(url: string): Promise<void> {
     if (isTauriRuntime()) return tauriInvoke<void>('open_native_webview', { url });
     await apiPost('browser/open-external', { url });
+  },
+
+  async getSecurityEvents(limitPerChannel = 20): Promise<SecurityEventsResponse> {
+    if (isTauriRuntime()) {
+      return tauriInvoke<SecurityEventsResponse>('get_security_events', { limitPerChannel });
+    }
+    return apiPost<SecurityEventsResponse>('security/events', { limitPerChannel });
   },
 
   async listDirectory(path: string): Promise<DirectoryListing> {

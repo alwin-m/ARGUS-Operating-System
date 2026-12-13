@@ -6,7 +6,7 @@ export interface AppDefinition {
   shortName: string;
   category: 'System' | 'Linux' | 'Internet' | 'Utilities';
   description: string;
-  icon: 'terminal' | 'folder' | 'globe' | 'server' | 'activity' | 'settings' | 'grid';
+  icon: 'terminal' | 'folder' | 'globe' | 'server' | 'activity' | 'shield' | 'settings' | 'grid';
   defaultSize: { width: number; height: number };
 }
 
@@ -59,9 +59,18 @@ export const APP_CATALOG: AppDefinition[] = [
     name: 'System Monitor',
     shortName: 'Monitor',
     category: 'System',
-    description: 'Live Windows host CPU, memory, and Linux environment telemetry.',
+    description: 'Live Windows host CPU, memory charts, and Linux environment telemetry.',
     icon: 'activity',
-    defaultSize: { width: 740, height: 480 },
+    defaultSize: { width: 820, height: 540 },
+  },
+  {
+    id: 'security-center',
+    name: 'Security Center',
+    shortName: 'Security',
+    category: 'System',
+    description: 'Defensive Windows event visibility (Palantir WEF taxonomy) and isolation posture.',
+    icon: 'shield',
+    defaultSize: { width: 880, height: 560 },
   },
   {
     id: 'settings',

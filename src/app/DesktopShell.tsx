@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { BrowserApp } from '../apps/BrowserApp';
 import { FileExplorerApp } from '../apps/FileExplorerApp';
 import { LinuxManagerApp } from '../apps/LinuxManagerApp';
+import { SecurityCenterApp } from '../apps/SecurityCenterApp';
 import { SettingsApp } from '../apps/SettingsApp';
 import { SystemMonitorApp } from '../apps/SystemMonitorApp';
 import { TerminalApp } from '../apps/TerminalApp';
@@ -56,7 +57,15 @@ export function DesktopShell() {
   const [state, setState] = useState<ArgusStateSnapshot>({
     preferences: FALLBACK_PREFS,
     shortcuts: [],
-    pinnedApps: ['files', 'terminal', 'browser', 'linux-manager', 'system-monitor', 'settings'],
+    pinnedApps: [
+      'files',
+      'terminal',
+      'browser',
+      'linux-manager',
+      'system-monitor',
+      'security-center',
+      'settings',
+    ],
     workspaces: [{ id: 'ws-1', name: 'Workspace 1', sortOrder: 0 }],
     notifications: [],
     bookmarks: [],
@@ -330,6 +339,8 @@ export function DesktopShell() {
             onRefresh={() => void refreshLinuxAndHost()}
           />
         );
+      case 'security-center':
+        return <SecurityCenterApp wslStatus={wslStatus} firefoxStatus={firefoxStatus} />;
       case 'settings':
       default:
         return (

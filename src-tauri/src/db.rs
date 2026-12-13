@@ -165,7 +165,7 @@ fn seed_defaults(conn: &Connection) -> Result<()> {
 
     let pin_count: i64 = conn.query_row("SELECT COUNT(*) FROM pinned_apps", [], |r| r.get(0))?;
     if pin_count == 0 {
-        let defaults = ["files", "terminal", "browser", "linux-manager", "app-center", "system-monitor", "settings"];
+        let defaults = ["files", "terminal", "browser", "linux-manager", "system-monitor", "security-center", "settings"];
         for (idx, app_id) in defaults.iter().enumerate() {
             conn.execute(
                 "INSERT INTO pinned_apps (app_id, sort_order) VALUES (?1, ?2)",
