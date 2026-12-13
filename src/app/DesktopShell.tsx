@@ -5,6 +5,7 @@ import { LinuxManagerApp } from '../apps/LinuxManagerApp';
 import { SettingsApp } from '../apps/SettingsApp';
 import { SystemMonitorApp } from '../apps/SystemMonitorApp';
 import { TerminalApp } from '../apps/TerminalApp';
+import { AppSwitcherModal } from '../components/AppSwitcherModal';
 import { DesktopSurface } from '../components/DesktopSurface';
 import { Dock } from '../components/Dock';
 import { LauncherModal } from '../components/LauncherModal';
@@ -21,6 +22,7 @@ import type {
   FirefoxStatus,
   HostMetrics,
   NotificationItem,
+  SnapMode,
   WindowInstance,
   WslEnvironmentStatus,
 } from '../types/argus';
@@ -28,8 +30,8 @@ import { getAppDefinition } from './appCatalog';
 
 const FALLBACK_PREFS: ArgusPreferences = {
   theme: 'argus-dark',
-  accentColor: '#3b82f6',
-  wallpaperId: 'cosmos-nebula',
+  accentColor: '#9f1239',
+  wallpaperId: 'argus-crimson',
   wallpaperMode: 'fill',
   wallpaperCustomPath: null,
   dockPosition: 'left',
@@ -39,8 +41,8 @@ const FALLBACK_PREFS: ArgusPreferences = {
   clock24h: true,
   fontSize: 13,
   defaultBrowser: 'integrated',
-  searchEngine: 'duckduckgo',
-  homepage: 'https://duckduckgo.com',
+  searchEngine: 'google',
+  homepage: 'https://www.google.com',
   activeWorkspaceId: 'ws-1',
 };
 
@@ -72,6 +74,9 @@ export function DesktopShell() {
   const [launcherOpen, setLauncherOpen] = useState(false);
   const [quickSettingsOpen, setQuickSettingsOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [switcherIndex, setSwitcherIndex] = useState(0);
+  const [snapPreview, setSnapPreview] = useState<SnapMode>('none');
 
   const pushNotification = useCallback((title: string, body: string, level: NotificationItem['level'] = 'info') => {
     setState((prev) => ({
@@ -146,10 +151,15 @@ export function DesktopShell() {
       if (e.ctrlKey && e.code === 'Space') {
         e.preventDefault();
         setLauncherOpen((v) => !v);
+      } else if ((e.altKey || (e.ctrlKey && e.altKey)) && e.key === 'Tab') {
+        e.preventDefault();
+        setSwitcherOpen(true);
+        setSwitcherIndex((prev) => prev + 1);
       } else if (e.key === 'Escape') {
         setLauncherOpen(false);
         setQuickSettingsOpen(false);
         setNotificationsOpen(false);
+        setSwitcherOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -206,7 +216,34 @@ export function DesktopShell() {
   };
 
   const toggleMaximize = (winId: string) => {
-    setWindows((prev) => prev.map((w) => (w.windowId === winId ? { ...w, maximized: !w.maximized } : w)));
+    setWindows((prev) =>
+      prev.map((w) => (w.windowId === winId ? { ...w, maximized: !w.maximized, snap: 'none' } : w))
+    );
+  };
+
+  const snapWindow = (winId: string, snap: SnapMode) => {
+    setWindows((prev) =>
+      prev.map((w) =>
+        w.windowId === winId
+          ? { ...w, snap, maximized: false, minimized: false }
+          : w
+      )
+    );
+  };
+
+  const closeWorkspace = (wsId: string) => {
+    if (state.workspaces.length <= 1) return;
+    const remaining = state.workspaces.filter((ws) => ws.id !== wsId);
+    const nextActive =
+      state.preferences.activeWorkspaceId === wsId ? remaining[0].id : state.preferences.activeWorkspaceId;
+    setState((prev) => ({
+      ...prev,
+      workspaces: remaining,
+      preferences: { ...prev.preferences, activeWorkspaceId: nextActive },
+    }));
+    setWindows((prev) => prev.map((w) => (w.workspaceId === wsId ? { ...w, workspaceId: nextActive } : w)));
+    void argusBridge.saveWorkspaces(remaining);
+    void argusBridge.savePreferences({ ...state.preferences, activeWorkspaceId: nextActive });
   };
 
   const moveWindow = (winId: string, x: number, y: number) => {
@@ -313,7 +350,7 @@ export function DesktopShell() {
       {!bootStage.ready && (
         <div className="argus-boot" role="status" aria-live="polite">
           <div className="argus-boot-logo">ARGUS OS</div>
-          <div className="argus-boot-sub">JEEN INDUSTRIES — ONE DESKTOP. TWO ENVIRONMENTS.</div>
+          <div className="argus-boot-sub">ALWIN MADHU (JEEN) — KNOWLEDGE BEFORE ACTION.</div>
           <div className="argus-boot-bar">
             <div className="argus-boot-fill" style={{ width: `${bootStage.progress}%` }} />
           </div>
@@ -326,6 +363,7 @@ export function DesktopShell() {
         clock24h={state.preferences.clock24h}
         workspaces={state.workspaces}
         activeWorkspaceId={state.preferences.activeWorkspaceId}
+        workspaceWindows={activeWorkspaceWindows}
         unreadNotifications={state.notifications.filter((n) => !n.read).length}
         wslInstalled={Boolean(wslStatus?.wslInstalled)}
         onToggleLauncher={() => setLauncherOpen((v) => !v)}
@@ -335,6 +373,12 @@ export function DesktopShell() {
           const next = [...state.workspaces, { id: `ws-${Date.now()}`, name: `Workspace ${idx}`, sortOrder: idx }];
           setState((prev) => ({ ...prev, workspaces: next }));
           void argusBridge.saveWorkspaces(next);
+        }}
+        onCloseWorkspace={closeWorkspace}
+        onRestoreOrFocusWindow={focusWindow}
+        onOpenWindowSwitcher={() => {
+          setSwitcherIndex(0);
+          setSwitcherOpen((v) => !v);
         }}
         onToggleNotifications={() => {
           setNotificationsOpen((v) => !v);
@@ -366,6 +410,16 @@ export function DesktopShell() {
           onDeleteShortcut={deleteShortcut}
           onRefreshDesktop={() => void refreshLinuxAndHost()}
         >
+          {snapPreview !== 'none' && (
+            <div
+              className="snap-preview"
+              style={
+                snapPreview === 'left'
+                  ? { left: 6, width: 'calc(50% - 10px)' }
+                  : { left: 'calc(50% + 4px)', width: 'calc(50% - 10px)' }
+              }
+            />
+          )}
           {activeWorkspaceWindows.map((win) => {
             const def = getAppDefinition(win.appId);
             return (
@@ -378,6 +432,8 @@ export function DesktopShell() {
                 onClose={closeWindow}
                 onMinimize={minimizeWindow}
                 onToggleMaximize={toggleMaximize}
+                onSnap={snapWindow}
+                onSnapPreview={setSnapPreview}
                 onMove={moveWindow}
                 onResize={resizeWindow}
               >
@@ -426,6 +482,17 @@ export function DesktopShell() {
           pinnedApps={state.pinnedApps}
           onLaunchApp={(id) => launchApp(id)}
           onClose={() => setLauncherOpen(false)}
+        />
+      )}
+
+      {switcherOpen && (
+        <AppSwitcherModal
+          windows={activeWorkspaceWindows}
+          selectedIndex={
+            activeWorkspaceWindows.length > 0 ? switcherIndex % activeWorkspaceWindows.length : 0
+          }
+          onSelect={(winId) => focusWindow(winId)}
+          onClose={() => setSwitcherOpen(false)}
         />
       )}
     </div>

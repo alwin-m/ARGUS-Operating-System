@@ -1,7 +1,8 @@
 # ARGUS Operating System (ARGUS OS)
 
-> **One Desktop. Two Environments. Unlimited Possibilities.**  
-> **Developed by JEEN INDUSTRIES**
+> **Knowledge Before Action.**  
+> **Developed by Alwin Madhu (Jeen)**  
+> **Repository:** https://github.com/alwin-m/ARGUS-Operating-System-ARGUS-OS-
 
 ARGUS OS is a Linux-powered Windows 10/11 desktop computing environment built with **Tauri 2**, **React**, **TypeScript**, **Rust**, **SQLite**, and **WSL2 (Ubuntu)**.
 

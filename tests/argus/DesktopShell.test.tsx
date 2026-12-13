@@ -65,6 +65,16 @@ describe('ARGUS OS Phase 1 Desktop Shell', () => {
       version: null,
       installGuidance: 'Mozilla Firefox is not installed.',
     });
+    vi.spyOn(argusBridge, 'probeUrl').mockResolvedValue({
+      url: 'https://www.google.com',
+      reachable: true,
+      statusCode: 200,
+      latencyMs: 42,
+      embeddableInIframe: false,
+      restrictionReason: 'Site sets X-Frame-Options: SAMEORIGIN',
+      finalUrl: 'https://www.google.com/',
+      error: null,
+    });
     vi.spyOn(argusBridge, 'savePreferences').mockResolvedValue();
   });
 
@@ -85,7 +95,8 @@ describe('ARGUS OS Phase 1 Desktop Shell', () => {
     expect(argusBridge.savePreferences).toHaveBeenCalled();
 
     fireEvent.click(screen.getByText('About ARGUS OS'));
-    expect(screen.getByText(/JEEN INDUSTRIES/)).toBeInTheDocument();
+    expect(screen.getByText(/Alwin Madhu \(Jeen\)/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Knowledge Before Action\./).length).toBeGreaterThan(0);
   });
 
   it('refuses simulated terminal output when WSL2 is absent and opens launcher', async () => {

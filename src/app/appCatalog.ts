@@ -76,6 +76,16 @@ export const APP_CATALOG: AppDefinition[] = [
 
 export const BUILTIN_WALLPAPERS: BuiltInWallpaper[] = [
   {
+    id: 'argus-crimson',
+    name: 'ARGUS Obsidian Crimson',
+    description: 'Deep charcoal and subtle burgundy intelligence workstation backdrop.',
+    cssBackground:
+      'radial-gradient(circle at 18% 22%, rgba(159, 18, 57, 0.34), transparent 46%), ' +
+      'radial-gradient(circle at 82% 76%, rgba(136, 19, 55, 0.28), transparent 50%), ' +
+      'radial-gradient(circle at 55% 18%, rgba(30, 41, 59, 0.35), transparent 45%), ' +
+      'linear-gradient(145deg, #07080b 0%, #101218 52%, #090a0e 100%)',
+  },
+  {
     id: 'cosmos-nebula',
     name: 'ARGUS Cosmos',
     description: 'Deep starfield violet-blue gradient inspired by Linux workstations.',

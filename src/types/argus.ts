@@ -2,6 +2,8 @@ export type ThemeMode = 'argus-dark' | 'argus-light';
 export type WallpaperMode = 'fill' | 'fit' | 'stretch' | 'center' | 'tile';
 export type DockPosition = 'left' | 'bottom';
 export type IconSize = 'small' | 'medium' | 'large';
+export type SearchEngine = 'google' | 'duckduckgo' | 'startpage';
+export type SnapMode = 'none' | 'left' | 'right';
 
 export type AppId =
   | 'terminal'
@@ -25,7 +27,7 @@ export interface ArgusPreferences {
   clock24h: boolean;
   fontSize: number;
   defaultBrowser: 'integrated' | 'firefox';
-  searchEngine: 'duckduckgo' | 'startpage' | 'google';
+  searchEngine: SearchEngine;
   homepage: string;
   activeWorkspaceId: string;
 }
@@ -131,6 +133,24 @@ export interface DirectoryListing {
   entries: FileEntry[];
 }
 
+export interface UrlProbeResult {
+  url: string;
+  reachable: boolean;
+  statusCode: number | null;
+  latencyMs: number;
+  embeddableInIframe: boolean;
+  restrictionReason: string | null;
+  finalUrl: string;
+  error: string | null;
+}
+
+export interface BrowserHistoryItem {
+  id: string;
+  url: string;
+  title: string;
+  visitedAt: string;
+}
+
 export interface WindowInstance {
   windowId: string;
   appId: AppId;
@@ -142,6 +162,7 @@ export interface WindowInstance {
   height: number;
   minimized: boolean;
   maximized: boolean;
+  snap?: SnapMode;
   zIndex: number;
   initialData?: Record<string, string>;
 }

@@ -22,8 +22,8 @@ interface DevState {
 const DEFAULT_STATE: DevState = {
   preferences: {
     theme: 'argus-dark',
-    accentColor: '#3b82f6',
-    wallpaperId: 'cosmos-nebula',
+    accentColor: '#9f1239',
+    wallpaperId: 'argus-crimson',
     wallpaperMode: 'fill',
     wallpaperCustomPath: null,
     dockPosition: 'left',
@@ -33,15 +33,15 @@ const DEFAULT_STATE: DevState = {
     clock24h: true,
     fontSize: 13,
     defaultBrowser: 'integrated',
-    searchEngine: 'duckduckgo',
-    homepage: 'https://duckduckgo.com',
+    searchEngine: 'google',
+    homepage: 'https://www.google.com',
     activeWorkspaceId: 'ws-1',
   },
   shortcuts: [
-    { id: 'sc-terminal', label: 'Linux Terminal', kind: 'app', target: 'terminal', icon: 'terminal', x: 24, y: 24 },
-    { id: 'sc-files', label: 'File Explorer', kind: 'app', target: 'files', icon: 'folder', x: 24, y: 122 },
-    { id: 'sc-linux', label: 'Linux Environment', kind: 'app', target: 'linux-manager', icon: 'server', x: 24, y: 220 },
-    { id: 'sc-browser', label: 'ARGUS Browser', kind: 'app', target: 'browser', icon: 'globe', x: 24, y: 318 },
+    { id: 'sc-terminal', label: 'Linux Terminal', kind: 'app', target: 'terminal', icon: 'terminal', x: 28, y: 24 },
+    { id: 'sc-files', label: 'File Explorer', kind: 'app', target: 'files', icon: 'folder', x: 28, y: 124 },
+    { id: 'sc-linux', label: 'Linux Environment', kind: 'app', target: 'linux-manager', icon: 'server', x: 28, y: 224 },
+    { id: 'sc-browser', label: 'ARGUS Browser', kind: 'app', target: 'browser', icon: 'globe', x: 28, y: 324 },
   ],
   pinnedApps: ['files', 'terminal', 'browser', 'linux-manager', 'system-monitor', 'settings'],
   workspaces: [
@@ -312,6 +312,76 @@ export function argusDevBridgePlugin(): Plugin {
             const url = typeof body.url === 'string' && /^https?:\/\//.test(body.url) ? [body.url] : [];
             execFile(status.executablePath, url);
             sendJson(res, 200, { ok: true });
+            return;
+          }
+          if (route === 'browser/probe') {
+            const rawUrl = String(body.url ?? '');
+            if (!/^https?:\/\//i.test(rawUrl)) {
+              sendJson(res, 400, { error: 'Only http:// and https:// URLs are supported.' });
+              return;
+            }
+            const started = Date.now();
+            try {
+              const controller = new AbortController();
+              const timer = setTimeout(() => controller.abort(), 5000);
+              const resp = await fetch(rawUrl, {
+                method: 'GET',
+                redirect: 'follow',
+                signal: controller.signal,
+              });
+              clearTimeout(timer);
+              const xfo = (resp.headers.get('x-frame-options') ?? '').toLowerCase();
+              const csp = (resp.headers.get('content-security-policy') ?? '').toLowerCase();
+              let reason: string | null = null;
+              if (xfo.includes('deny') || xfo.includes('sameorigin')) {
+                reason = `Site sets X-Frame-Options: ${resp.headers.get('x-frame-options')}`;
+              } else if (csp.includes('frame-ancestors') && !csp.includes('frame-ancestors *')) {
+                reason = 'Site restricts framing via Content-Security-Policy (frame-ancestors)';
+              }
+              sendJson(res, 200, {
+                url: rawUrl,
+                reachable: true,
+                statusCode: resp.status,
+                latencyMs: Date.now() - started,
+                embeddableInIframe: reason === null,
+                restrictionReason: reason,
+                finalUrl: resp.url || rawUrl,
+                error: null,
+              });
+            } catch (err: unknown) {
+              sendJson(res, 200, {
+                url: rawUrl,
+                reachable: false,
+                statusCode: null,
+                latencyMs: Date.now() - started,
+                embeddableInIframe: false,
+                restrictionReason: null,
+                finalUrl: rawUrl,
+                error: err instanceof Error ? err.message : 'Network request failed',
+              });
+            }
+            return;
+          }
+          if (route === 'browser/open-external') {
+            const targetUrl = String(body.url ?? '');
+            if (!/^https?:\/\//i.test(targetUrl)) {
+              sendJson(res, 400, { error: 'Only http:// and https:// URLs are permitted.' });
+              return;
+            }
+            const candidates = [
+              detectFirefox().executablePath,
+              'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+              'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+              'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+            ].filter((p): p is string => Boolean(p && fs.existsSync(p)));
+            if (candidates.length === 0) {
+              sendJson(res, 404, { error: 'No external browser binary found on this Windows host.' });
+              return;
+            }
+            const exe = candidates[0];
+            const args = exe.toLowerCase().includes('firefox') ? [targetUrl] : [`--app=${targetUrl}`];
+            execFile(exe, args);
+            sendJson(res, 200, { ok: true, launched: path.basename(exe) });
             return;
           }
           if (route === 'fs/list') {

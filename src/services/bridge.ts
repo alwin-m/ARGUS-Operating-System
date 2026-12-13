@@ -6,6 +6,7 @@ import type {
   FirefoxStatus,
   HostMetrics,
   LinuxCommandResult,
+  UrlProbeResult,
   WorkspaceItem,
   WslEnvironmentStatus,
 } from '../types/argus';
@@ -100,6 +101,16 @@ export const argusBridge = {
   async launchFirefox(url?: string): Promise<void> {
     if (isTauriRuntime()) return tauriInvoke<void>('open_firefox', { url: url ?? null });
     await apiPost('firefox/launch', { url });
+  },
+
+  async probeUrl(url: string): Promise<UrlProbeResult> {
+    if (isTauriRuntime()) return tauriInvoke<UrlProbeResult>('probe_url', { url });
+    return apiPost<UrlProbeResult>('browser/probe', { url });
+  },
+
+  async openBrowserWindow(url: string): Promise<void> {
+    if (isTauriRuntime()) return tauriInvoke<void>('open_native_webview', { url });
+    await apiPost('browser/open-external', { url });
   },
 
   async listDirectory(path: string): Promise<DirectoryListing> {

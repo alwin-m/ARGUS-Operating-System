@@ -12,8 +12,11 @@ use fs_ops::DirectoryListing;
 use rusqlite::Connection;
 use std::path::PathBuf;
 use std::sync::Mutex;
-use sys_info::{collect_host_metrics, detect_firefox, launch_firefox, FirefoxStatus, HostMetrics};
-use tauri::{Manager, State};
+use sys_info::{
+    collect_host_metrics, detect_firefox, launch_firefox, probe_http_url, FirefoxStatus,
+    HostMetrics, UrlProbeResult,
+};
+use tauri::{Manager, State, WebviewUrl, WebviewWindowBuilder};
 use wsl::{detect_wsl_environment, execute_wsl_command, LinuxCommandResult, WslEnvironmentStatus};
 
 pub struct AppState {
@@ -74,6 +77,26 @@ fn open_firefox(url: Option<String>) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn probe_url(url: String) -> UrlProbeResult {
+    probe_http_url(&url)
+}
+
+#[tauri::command]
+fn open_native_webview(app: tauri::AppHandle, url: String) -> Result<(), String> {
+    let parsed: tauri::Url = url.parse().map_err(|e| format!("Invalid URL: {e}"))?;
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return Err("Only http and https URLs are permitted".to_string());
+    }
+    let label = format!("argus-browser-{}", chrono::Utc::now().timestamp_millis());
+    WebviewWindowBuilder::new(&app, label, WebviewUrl::External(parsed))
+        .title("ARGUS Browser — Native WebView2")
+        .inner_size(1100.0, 740.0)
+        .build()
+        .map_err(|e| format!("Failed to open native WebView2 window: {e}"))?;
+    Ok(())
+}
+
+#[tauri::command]
 fn fs_list_dir(path: String) -> Result<DirectoryListing, String> {
     fs_ops::list_directory(&path)
 }
@@ -126,6 +149,8 @@ pub fn run() {
             get_host_metrics,
             get_firefox_status,
             open_firefox,
+            probe_url,
+            open_native_webview,
             fs_list_dir,
             fs_create_folder,
             fs_delete_entry,

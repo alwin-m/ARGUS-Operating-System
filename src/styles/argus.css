@@ -1,13 +1,14 @@
 :root {
-  --argus-accent: #3b82f6;
-  --argus-bg-panel: rgba(18, 22, 31, 0.88);
-  --argus-bg-window: #161b24;
-  --argus-bg-elevated: #1e2533;
-  --argus-bg-input: #0e121a;
-  --argus-border: rgba(255, 255, 255, 0.11);
+  --argus-accent: #9f1239;
+  --argus-accent-soft: rgba(159, 18, 57, 0.24);
+  --argus-bg-panel: rgba(14, 16, 21, 0.90);
+  --argus-bg-window: #111318;
+  --argus-bg-elevated: #191c24;
+  --argus-bg-input: #0a0c10;
+  --argus-border: rgba(255, 255, 255, 0.10);
   --argus-text: #f1f5f9;
   --argus-text-muted: #94a3b8;
-  --argus-topbar-height: 34px;
+  --argus-topbar-height: 36px;
   --argus-font-size: 13px;
 }
 
@@ -210,8 +211,8 @@ code,
 }
 
 .dock-item.active {
-  background: rgba(59, 130, 246, 0.25);
-  box-shadow: inset 0 0 0 1px rgba(96, 165, 250, 0.5);
+  background: color-mix(in srgb, var(--argus-accent) 30%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--argus-accent) 70%, white 10%);
 }
 
 .dock-dot {
@@ -232,7 +233,7 @@ code,
 
 .desktop-icon {
   position: absolute;
-  width: 84px;
+  width: 94px;
   padding: 8px 6px;
   border-radius: 8px;
   display: flex;
@@ -249,8 +250,8 @@ code,
 }
 
 .desktop-icon.selected {
-  background: rgba(59, 130, 246, 0.3);
-  outline: 1px solid rgba(96, 165, 250, 0.7);
+  background: color-mix(in srgb, var(--argus-accent) 32%, transparent);
+  outline: 1px solid color-mix(in srgb, var(--argus-accent) 75%, white 10%);
 }
 
 .desktop-icon-label {
@@ -266,14 +267,15 @@ code,
   background: var(--argus-bg-window);
   border: 1px solid var(--argus-border);
   border-radius: 10px;
-  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.58);
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  transition: box-shadow 140ms ease, border-color 140ms ease;
 }
 
 .argus-window.focused {
-  border-color: rgba(96, 165, 250, 0.5);
+  border-color: color-mix(in srgb, var(--argus-accent) 65%, white 10%);
 }
 
 .window-titlebar {
@@ -298,7 +300,24 @@ code,
 .window-controls {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
+}
+
+.win-snap-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--argus-text-muted);
+  border-radius: 4px;
+  padding: 2px 5px;
+  cursor: pointer;
+  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.win-snap-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--argus-text);
 }
 
 .win-ctrl {
@@ -308,6 +327,20 @@ code,
   border: none;
   cursor: pointer;
   padding: 0;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 14px;
+  text-align: center;
+  color: transparent;
+  transition: color 120ms ease, transform 120ms ease;
+}
+
+.window-controls:hover .win-ctrl {
+  color: rgba(0, 0, 0, 0.78);
+}
+
+.win-ctrl:hover {
+  transform: scale(1.1);
 }
 
 .win-min {
@@ -320,6 +353,17 @@ code,
 
 .win-close {
   background: #ef4444;
+}
+
+.snap-preview {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  background: color-mix(in srgb, var(--argus-accent) 22%, transparent);
+  border: 2px dashed color-mix(in srgb, var(--argus-accent) 80%, white 10%);
+  border-radius: 10px;
+  pointer-events: none;
+  z-index: 450;
 }
 
 .window-body {

@@ -1,17 +1,21 @@
-import { Bell, Calendar, LayoutGrid, Plus, SlidersHorizontal, Terminal } from 'lucide-react';
+import { Bell, Calendar, Layers, LayoutGrid, Plus, SlidersHorizontal, Terminal, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { WorkspaceItem } from '../types/argus';
+import type { WindowInstance, WorkspaceItem } from '../types/argus';
 
 interface TopBarProps {
   activeAppTitle: string;
   clock24h: boolean;
   workspaces: WorkspaceItem[];
   activeWorkspaceId: string;
+  workspaceWindows: WindowInstance[];
   unreadNotifications: number;
   wslInstalled: boolean;
   onToggleLauncher: () => void;
   onSelectWorkspace: (id: string) => void;
   onAddWorkspace: () => void;
+  onCloseWorkspace: (id: string) => void;
+  onRestoreOrFocusWindow: (windowId: string) => void;
+  onOpenWindowSwitcher: () => void;
   onToggleNotifications: () => void;
   onToggleQuickSettings: () => void;
 }
@@ -21,11 +25,15 @@ export function TopBar({
   clock24h,
   workspaces,
   activeWorkspaceId,
+  workspaceWindows,
   unreadNotifications,
   wslInstalled,
   onToggleLauncher,
   onSelectWorkspace,
   onAddWorkspace,
+  onCloseWorkspace,
+  onRestoreOrFocusWindow,
+  onOpenWindowSwitcher,
   onToggleNotifications,
   onToggleQuickSettings,
 }: TopBarProps) {
@@ -52,29 +60,57 @@ export function TopBar({
     <header className="argus-topbar">
       <div className="topbar-left">
         <button className="topbar-btn" onClick={onToggleLauncher} title="Application Launcher (Ctrl+Space)">
-          <LayoutGrid size={14} />
+          <LayoutGrid size={14} color="var(--argus-accent)" />
           <strong>ARGUS</strong>
         </button>
-        <span style={{ opacity: 0.45 }}>|</span>
+        <span style={{ opacity: 0.35 }}>|</span>
         <span style={{ fontSize: '12px', color: '#cbd5e1', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
           <Terminal size={12} />
           {activeAppTitle}
         </span>
         <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginLeft: 8 }}>
           {workspaces.map((ws) => (
-            <button
-              key={ws.id}
-              className={`workspace-pill ${ws.id === activeWorkspaceId ? 'active' : ''}`}
-              onClick={() => onSelectWorkspace(ws.id)}
-              title={`Switch to ${ws.name}`}
-            >
-              {ws.name}
-            </button>
+            <span key={ws.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+              <button
+                className={`workspace-pill ${ws.id === activeWorkspaceId ? 'active' : ''}`}
+                onClick={() => onSelectWorkspace(ws.id)}
+                title={`Switch to ${ws.name}`}
+              >
+                {ws.name}
+              </button>
+              {workspaces.length > 1 && (
+                <button
+                  className="topbar-btn"
+                  style={{ padding: '1px 3px', opacity: 0.65 }}
+                  title={`Close ${ws.name}`}
+                  onClick={() => onCloseWorkspace(ws.id)}
+                >
+                  <X size={10} />
+                </button>
+              )}
+            </span>
           ))}
           <button className="topbar-btn" onClick={onAddWorkspace} title="Create Workspace" style={{ padding: '2px 5px' }}>
             <Plus size={12} />
           </button>
         </div>
+
+        {workspaceWindows.some((w) => w.minimized) && (
+          <div style={{ display: 'flex', gap: 4, marginLeft: 6 }}>
+            {workspaceWindows
+              .filter((w) => w.minimized)
+              .map((w) => (
+                <button
+                  key={w.windowId}
+                  className="workspace-pill"
+                  title={`Restore ${w.title}`}
+                  onClick={() => onRestoreOrFocusWindow(w.windowId)}
+                >
+                  _ {w.title}
+                </button>
+              ))}
+          </div>
+        )}
       </div>
 
       <div style={{ position: 'relative' }}>
@@ -85,7 +121,10 @@ export function TopBar({
           </span>
         </button>
         {calendarOpen && (
-          <div className="argus-popover" style={{ left: '50%', right: 'auto', transform: 'translateX(-50%)', width: 250 }}>
+          <div
+            className="argus-popover"
+            style={{ left: '50%', right: 'auto', transform: 'translateX(-50%)', width: 260 }}
+          >
             <div style={{ fontWeight: 700, marginBottom: 4 }}>
               {now.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
             </div>
@@ -97,6 +136,12 @@ export function TopBar({
       </div>
 
       <div className="topbar-right">
+        {workspaceWindows.length > 0 && (
+          <button className="topbar-btn" onClick={onOpenWindowSwitcher} title="Switch Windows (Alt+Tab)">
+            <Layers size={13} />
+            <span>{workspaceWindows.length}</span>
+          </button>
+        )}
         <span
           style={{
             fontSize: 11,

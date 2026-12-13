@@ -85,7 +85,7 @@ export function SettingsApp({
             <div className="argus-card">
               <div style={{ fontWeight: 600, marginBottom: 8 }}>Accent Color</div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                {['#3b82f6', '#8b5cf6', '#10b981', '#0ea5e9', '#f59e0b'].map((color) => (
+                {['#9f1239', '#be123c', '#3b82f6', '#8b5cf6', '#10b981', '#0ea5e9'].map((color) => (
                   <button
                     key={color}
                     onClick={() => onUpdatePreferences({ ...preferences, accentColor: color })}
@@ -238,15 +238,16 @@ export function SettingsApp({
             <h3 style={{ margin: 0 }}>About ARGUS Operating System</h3>
             <div className="argus-card" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <div><strong>Product:</strong> ARGUS Operating System (ARGUS OS)</div>
-              <div><strong>Developer:</strong> JEEN INDUSTRIES</div>
-              <div><strong>Version:</strong> 0.1.0 (Phase 1 Foundation)</div>
+              <div><strong>Developer:</strong> Alwin Madhu (Jeen)</div>
+              <div><strong>Tagline:</strong> Knowledge Before Action.</div>
+              <div><strong>Version:</strong> 0.1.0 (Sprint 1 — Audited Upgrade)</div>
               <div><strong>Runtime Backend:</strong> {argusBridge.runtimeLabel()}</div>
               <div>
                 <strong>Host System:</strong>{' '}
                 {hostMetrics ? `${hostMetrics.hostname} (${hostMetrics.osName} ${hostMetrics.osVersion})` : 'Windows'}
               </div>
               <div style={{ marginTop: 6, color: 'var(--argus-text-muted)', fontSize: 12 }}>
-                ARGUS OS — One Desktop. Two Environments. Unlimited Possibilities.
+                ARGUS OS — Knowledge Before Action.
               </div>
             </div>
           </div>

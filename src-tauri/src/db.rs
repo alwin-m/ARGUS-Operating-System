@@ -26,19 +26,19 @@ impl Default for ArgusPreferences {
     fn default() -> Self {
         Self {
             theme: "argus-dark".to_string(),
-            accent_color: "#3b82f6".to_string(),
-            wallpaper_id: "cosmos-nebula".to_string(),
+            accent_color: "#9f1239".to_string(),
+            wallpaper_id: "argus-crimson".to_string(),
             wallpaper_mode: "fill".to_string(),
             wallpaper_custom_path: None,
             dock_position: "left".to_string(),
             dock_size: 52,
             dock_autohide: false,
             icon_size: "medium".to_string(),
-            clock_24h: true,
+            clock24h: true,
             font_size: 13,
             default_browser: "integrated".to_string(),
-            search_engine: "duckduckgo".to_string(),
-            homepage: "https://duckduckgo.com".to_string(),
+            search_engine: "google".to_string(),
+            homepage: "https://www.google.com".to_string(),
             active_workspace_id: "ws-1".to_string(),
         }
     }

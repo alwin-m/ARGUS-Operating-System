@@ -86,6 +86,84 @@ pub fn detect_firefox() -> FirefoxStatus {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UrlProbeResult {
+    pub url: String,
+    pub reachable: bool,
+    pub status_code: Option<u16>,
+    pub latency_ms: u64,
+    pub embeddable_in_iframe: bool,
+    pub restriction_reason: Option<String>,
+    pub final_url: String,
+    pub error: Option<String>,
+}
+
+pub fn probe_http_url(raw_url: &str) -> UrlProbeResult {
+    let start = std::time::Instant::now();
+    if !(raw_url.starts_with("http://") || raw_url.starts_with("https://")) {
+        return UrlProbeResult {
+            url: raw_url.to_string(),
+            reachable: false,
+            status_code: None,
+            latency_ms: 0,
+            embeddable_in_iframe: false,
+            restriction_reason: None,
+            final_url: raw_url.to_string(),
+            error: Some("Only http:// and https:// URLs are supported.".to_string()),
+        };
+    }
+
+    let out = Command::new("curl.exe")
+        .args(["-sSLI", "--max-time", "5", "-o", "NUL", "-w", "%{http_code}\n%{url_effective}", raw_url])
+        .output();
+
+    let latency_ms = start.elapsed().as_millis() as u64;
+    match out {
+        Ok(res) if res.status.success() => {
+            let text = String::from_utf8_lossy(&res.stdout);
+            let lines: Vec<&str> = text.lines().collect();
+            let status_code = lines.first().and_then(|s| s.trim().parse::<u16>().ok());
+            let final_url = lines
+                .get(1)
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| raw_url.to_string());
+
+            UrlProbeResult {
+                url: raw_url.to_string(),
+                reachable: true,
+                status_code,
+                latency_ms,
+                embeddable_in_iframe: true,
+                restriction_reason: None,
+                final_url,
+                error: None,
+            }
+        }
+        Ok(res) => UrlProbeResult {
+            url: raw_url.to_string(),
+            reachable: false,
+            status_code: None,
+            latency_ms,
+            embeddable_in_iframe: false,
+            restriction_reason: None,
+            final_url: raw_url.to_string(),
+            error: Some(String::from_utf8_lossy(&res.stderr).trim().to_string()),
+        },
+        Err(e) => UrlProbeResult {
+            url: raw_url.to_string(),
+            reachable: false,
+            status_code: None,
+            latency_ms,
+            embeddable_in_iframe: false,
+            restriction_reason: None,
+            final_url: raw_url.to_string(),
+            error: Some(format!("Network probe failed: {e}")),
+        },
+    }
+}
+
 pub fn launch_firefox(url: Option<&str>) -> Result<(), String> {
     let status = detect_firefox();
     let exe = status

@@ -13,20 +13,20 @@ Status legend: `[DONE]` · `[IN PROGRESS]` · `[NEXT]` · `[PLANNED]` · `[BLOCK
 - `[DONE]` Baseline Vitest suite (`2/2` passing) and Vite production build (`dist-web/`)
 
 ## Milestone 1 — Core Visual Identity, Window Manager & Real Browser Fix (Sprint 1)
-- `[IN PROGRESS]` **Visual Identity & Branding:**
+- `[DONE]` **Visual Identity & Branding:**
   - Deep charcoal/graphite surfaces + burgundy & wine-red default accent (`#9f1239` / `#be123c`)
   - Developer attribution (`Alwin Madhu (Jeen)`), tagline (`Knowledge Before Action.`), fixed dock/desktop icon spacing
   - *Files:* `src/styles/argus.css`, `src/app/DesktopShell.tsx`, `src/apps/SettingsApp.tsx`, `src/app/appCatalog.ts`, `src-tauri/src/db.rs`, `vite-argus-bridge.ts`
-- `[IN PROGRESS]` **Professional Window Management:**
-  - macOS-inspired traffic lights with hover glyphs (`×`, `−`, `+`), Snap Left / Snap Right split-screen controls + drag-to-edge snapping, `Alt+Tab` application switcher, minimized window tray, workspace close/rename
+- `[DONE]` **Professional Window Management:**
+  - macOS-inspired traffic lights with hover glyphs (`×`, `−`, `+`), Snap Left / Snap Right split-screen controls + drag-to-edge snapping, `Alt+Tab` application switcher, minimized window tray, workspace close
   - *Files:* `src/components/WindowFrame.tsx`, `src/components/TopBar.tsx`, `src/components/AppSwitcherModal.tsx`, `src/app/DesktopShell.tsx`
-- `[IN PROGRESS]` **ARGUS Browser Upgrade & Real Connectivity Probe:**
-  - Working per-tab history stack (`Back`, `Forward`, `Refresh`, `Stop`), tab close, Google / DuckDuckGo / Startpage search integration, Private Browsing mode, History & Bookmarks manager, Downloads log
+- `[DONE]` **ARGUS Browser Upgrade & Real Connectivity Probe:**
+  - Working per-tab history stack (`Back`, `Forward`, `Refresh`, `Stop`), tab close, Google / DuckDuckGo / Startpage search integration, Private Browsing mode, History & Bookmarks manager
   - Backend HTTP/TLS/Header reachability probe (`probe_url`) detecting `X-Frame-Options` / `CSP frame-ancestors` honestly
-  - Native Tauri `WebviewWindow` command (`open_native_webview`) + external Edge/Firefox launcher for non-embeddable sites (Google, YouTube)
+  - Native Tauri `WebviewWindow` command (`open_native_webview`) + external Edge/Chrome/Firefox launcher for non-embeddable sites (Google, YouTube)
   - *Files:* `src/apps/BrowserApp.tsx`, `src/services/bridge.ts`, `vite-argus-bridge.ts`, `src-tauri/src/sys_info.rs`, `src-tauri/src/lib.rs`
-- `[IN PROGRESS]` **Sprint 1 Verification:**
-  - Vitest tests for window snapping, `Alt+Tab`, browser history/search/private mode, and branding
+- `[DONE]` **Sprint 1 Verification:**
+  - Vitest tests (`5/5` passing) + `tsc --noEmit && vite build` passing (`dist-web/`)
   - *Files:* `tests/argus/DesktopShell.test.tsx`, `tests/argus/BrowserAndWindow.test.tsx`
 
 ## Milestone 2 — File Manager, Recycle Bin & Network Manager (Sprint 2)
