@@ -25,6 +25,9 @@ Status legend: `[DONE]` · `[IN PROGRESS]` · `[NEXT]` · `[PLANNED]` · `[BLOCK
   - Backend HTTP/TLS/Header reachability probe (`probe_url`) detecting `X-Frame-Options` / `CSP frame-ancestors` honestly
   - Native Tauri `WebviewWindow` command (`open_native_webview`) + external Edge/Chrome/Firefox launcher for non-embeddable sites (Google, YouTube)
   - *Files:* `src/apps/BrowserApp.tsx`, `src/services/bridge.ts`, `vite-argus-bridge.ts`, `src-tauri/src/sys_info.rs`, `src-tauri/src/lib.rs`
+- `[DONE]` **Mozilla Firefox Default System Browser Integration:**
+  - Ubuntu/Linux non-conflicting installer (`scripts/linux/setup-firefox-default.sh`), XDG desktop entry (`packaging/desktop/argus-firefox.desktop`), dual Linux-WSLg / Windows-Host detection (`src-tauri/src/firefox.rs`, `vite-argus-bridge.ts`), `Default Applications` Settings tab with `profiles.ini` inspection & `xdg-settings`/`xdg-mime` integration, and URL shortcut routing (`Ctrl+Alt+B`)
+  - *Doc:* [docs/argus-firefox.md](docs/argus-firefox.md) · *Tests:* `tests/argus/FirefoxIntegration.test.tsx`
 - `[DONE]` **Sprint 1 Verification:**
   - Vitest tests (`5/5` passing) + `tsc --noEmit && vite build` passing (`dist-web/`)
   - *Files:* `tests/argus/DesktopShell.test.tsx`, `tests/argus/BrowserAndWindow.test.tsx`

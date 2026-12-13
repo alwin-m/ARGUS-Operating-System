@@ -1,0 +1,14 @@
+[Desktop Entry]
+Version=1.0
+Name=Mozilla Firefox (ARGUS OS)
+GenericName=Web Browser
+Comment=Official default browser of ARGUS Operating System
+Exec=firefox %u
+Terminal=false
+X-MultipleArgs=false
+Type=Application
+Icon=firefox
+Categories=Network;WebBrowser;
+MimeType=text/html;text/xml;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
+StartupNotify=true
+Keywords=Internet;WWW;Browser;Web;Explorer;

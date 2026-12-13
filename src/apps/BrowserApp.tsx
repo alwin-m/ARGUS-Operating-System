@@ -21,6 +21,7 @@ import type {
   ArgusPreferences,
   BookmarkItem,
   BrowserHistoryItem,
+  FirefoxIntegrationStatus,
   FirefoxStatus,
   SearchEngine,
   UrlProbeResult,
@@ -39,7 +40,10 @@ interface BrowserAppProps {
   preferences: ArgusPreferences;
   bookmarks: BookmarkItem[];
   firefoxStatus: FirefoxStatus | null;
+  firefoxIntegration?: FirefoxIntegrationStatus | null;
   initialUrl?: string;
+  onRefreshFirefox?: () => void;
+  onOpenDefaultApps?: () => void;
 }
 
 export function buildSearchOrUrl(rawInput: string, engine: SearchEngine): string {
@@ -55,7 +59,15 @@ export function buildSearchOrUrl(rawInput: string, engine: SearchEngine): string
   return `https://duckduckgo.com/?q=${q}`;
 }
 
-export function BrowserApp({ preferences, bookmarks: initialBookmarks, firefoxStatus, initialUrl }: BrowserAppProps) {
+export function BrowserApp({
+  preferences,
+  bookmarks: initialBookmarks,
+  firefoxStatus,
+  firefoxIntegration,
+  initialUrl,
+  onRefreshFirefox,
+  onOpenDefaultApps,
+}: BrowserAppProps) {
   const startUrl = initialUrl ?? preferences.homepage ?? 'https://www.google.com';
 
   const [tabs, setTabs] = useState<BrowserTabState[]>([
@@ -70,6 +82,7 @@ export function BrowserApp({ preferences, bookmarks: initialBookmarks, firefoxSt
   const [historyItems, setHistoryItems] = useState<BrowserHistoryItem[]>([]);
   const [bookmarks, setBookmarks] = useState<BookmarkItem[]>(initialBookmarks);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [installingLinuxFf, setInstallingLinuxFf] = useState(false);
 
   const activeTab = tabs.find((t) => t.id === activeId) ?? tabs[0];
   const currentUrl = activeTab.history[activeTab.historyIndex] ?? startUrl;
@@ -181,12 +194,36 @@ export function BrowserApp({ preferences, bookmarks: initialBookmarks, firefoxSt
     setStatusMsg(null);
     try {
       if (preferFirefox) {
-        await argusBridge.launchFirefox(currentUrl);
+        if (firefoxIntegration?.linux.installed && firefoxIntegration.linux.wslgReady) {
+          const msg = await argusBridge.launchArgusFirefox('linux-wslg', currentUrl);
+          setStatusMsg(msg);
+        } else if (firefoxIntegration?.windows.installed || firefoxStatus?.installed) {
+          const msg = await argusBridge.launchArgusFirefox('windows-host', currentUrl);
+          setStatusMsg(msg);
+        } else {
+          await argusBridge.launchFirefox(currentUrl);
+        }
       } else {
         await argusBridge.openBrowserWindow(currentUrl);
       }
     } catch (err: unknown) {
       setStatusMsg(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleInstallLinuxFirefox = async () => {
+    const distro = firefoxIntegration?.linux.distro;
+    if (!distro) return;
+    setInstallingLinuxFf(true);
+    setStatusMsg(null);
+    try {
+      const res = await argusBridge.installLinuxFirefox(distro);
+      setStatusMsg(res.stdout || res.stderr || 'Firefox installation finished.');
+      onRefreshFirefox?.();
+    } catch (err: unknown) {
+      setStatusMsg(err instanceof Error ? err.message : String(err));
+    } finally {
+      setInstallingLinuxFf(false);
     }
   };
 
@@ -401,6 +438,66 @@ export function BrowserApp({ preferences, bookmarks: initialBookmarks, firefoxSt
                 ? `Unreachable: ${probe.error}`
                 : 'Ready'}
         </span>
+      </div>
+
+      {/* Official Firefox System Integration Banner (Honest Linux vs Windows vs WebView Status) */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 10,
+          padding: '6px 12px',
+          background: 'rgba(159, 18, 57, 0.12)',
+          borderBottom: '1px solid var(--argus-border)',
+          fontSize: 11.5,
+          flexWrap: 'wrap',
+        }}
+      >
+        <div>
+          <strong>Default Browser:</strong>{' '}
+          {preferences.defaultBrowser === 'integrated'
+            ? 'ARGUS Integrated WebView'
+            : 'Mozilla Firefox'}{' '}
+          ·{' '}
+          <span style={{ color: 'var(--argus-text-muted)' }}>
+            Linux Guest (WSL2):{' '}
+            {firefoxIntegration?.linux.installed
+              ? `Ready (${firefoxIntegration.linux.version ?? firefoxIntegration.linux.distro})`
+              : firefoxIntegration?.linux.wslAvailable
+                ? 'Not Installed in WSL2'
+                : 'WSL2 Unavailable'}{' '}
+            | Windows Host:{' '}
+            {firefoxIntegration?.windows.installed || firefoxStatus?.installed ? 'Installed' : 'Not Installed'}
+          </span>
+        </div>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          {(firefoxIntegration?.linux.installed || firefoxIntegration?.windows.installed || firefoxStatus?.installed) && (
+            <button className="argus-btn argus-btn-primary" style={{ padding: '3px 9px' }} onClick={() => void openNativeOrExternal(true)}>
+              Launch Firefox
+            </button>
+          )}
+          {firefoxIntegration?.linux.wslAvailable && !firefoxIntegration.linux.installed && (
+            <button
+              className="argus-btn argus-btn-primary"
+              style={{ padding: '3px 9px' }}
+              disabled={installingLinuxFf}
+              onClick={() => void handleInstallLinuxFirefox()}
+            >
+              {installingLinuxFf ? 'Installing in Linux...' : 'Install Firefox in Linux'}
+            </button>
+          )}
+          {onOpenDefaultApps && (
+            <button className="argus-btn" style={{ padding: '3px 9px' }} onClick={onOpenDefaultApps}>
+              Default Apps Settings
+            </button>
+          )}
+          {onRefreshFirefox && (
+            <button className="argus-btn" style={{ padding: '3px 9px' }} onClick={onRefreshFirefox}>
+              Re-check Firefox
+            </button>
+          )}
+        </div>
       </div>
 
       {statusMsg && (

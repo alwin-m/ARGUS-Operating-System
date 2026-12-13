@@ -27,7 +27,7 @@ export interface ArgusPreferences {
   iconSize: IconSize;
   clock24h: boolean;
   fontSize: number;
-  defaultBrowser: 'integrated' | 'firefox';
+  defaultBrowser: 'firefox' | 'firefox-windows' | 'integrated';
   searchEngine: SearchEngine;
   homepage: string;
   activeWorkspaceId: string;
@@ -132,6 +132,40 @@ export interface DirectoryListing {
   path: string;
   parentPath: string | null;
   entries: FileEntry[];
+}
+
+export interface FirefoxProfileInfo {
+  name: string;
+  path: string;
+  isDefault: boolean;
+  environment: 'linux' | 'windows';
+}
+
+export interface LinuxFirefoxStatus {
+  wslAvailable: boolean;
+  distro: string | null;
+  installed: boolean;
+  binaryPath: string | null;
+  version: string | null;
+  wslgReady: boolean;
+  isDefaultBrowser: boolean;
+  defaultBrowserDesktop: string | null;
+  mimeHttpHandler: string | null;
+  guidance: string;
+}
+
+export interface WindowsFirefoxStatus {
+  installed: boolean;
+  executablePath: string | null;
+  version: string | null;
+  guidance: string;
+}
+
+export interface FirefoxIntegrationStatus {
+  linux: LinuxFirefoxStatus;
+  windows: WindowsFirefoxStatus;
+  preferredTarget: 'linux-wslg' | 'windows-host' | 'unavailable';
+  profiles: FirefoxProfileInfo[];
 }
 
 export interface UrlProbeResult {

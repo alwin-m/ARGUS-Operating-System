@@ -32,7 +32,7 @@ const DEFAULT_STATE: DevState = {
     iconSize: 'medium',
     clock24h: true,
     fontSize: 13,
-    defaultBrowser: 'integrated',
+    defaultBrowser: 'firefox',
     searchEngine: 'google',
     homepage: 'https://www.google.com',
     activeWorkspaceId: 'ws-1',
@@ -41,7 +41,7 @@ const DEFAULT_STATE: DevState = {
     { id: 'sc-terminal', label: 'Linux Terminal', kind: 'app', target: 'terminal', icon: 'terminal', x: 28, y: 24 },
     { id: 'sc-files', label: 'File Explorer', kind: 'app', target: 'files', icon: 'folder', x: 28, y: 124 },
     { id: 'sc-linux', label: 'Linux Environment', kind: 'app', target: 'linux-manager', icon: 'server', x: 28, y: 224 },
-    { id: 'sc-browser', label: 'ARGUS Browser', kind: 'app', target: 'browser', icon: 'globe', x: 28, y: 324 },
+    { id: 'sc-browser', label: 'Firefox Browser', kind: 'app', target: 'browser', icon: 'globe', x: 28, y: 324 },
   ],
   pinnedApps: ['files', 'terminal', 'browser', 'linux-manager', 'system-monitor', 'security-center', 'settings'],
   workspaces: [
@@ -301,6 +301,169 @@ export function argusDevBridgePlugin(): Plugin {
           }
           if (route === 'firefox/status') {
             sendJson(res, 200, detectFirefox());
+            return;
+          }
+          if (route === 'firefox/integration') {
+            const win = detectFirefox();
+            const wsl = await detectWsl();
+            const profiles: Array<{ name: string; path: string; isDefault: boolean; environment: 'linux' | 'windows' }> = [];
+            const parseIni = (raw: string, env: 'linux' | 'windows') => {
+              let name = '';
+              let p = '';
+              let isDef = false;
+              let inProf = false;
+              const flush = () => {
+                if (name && p) profiles.push({ name, path: p, isDefault: isDef, environment: env });
+                name = '';
+                p = '';
+                isDef = false;
+              };
+              for (const line of raw.split(/\r?\n/)) {
+                const t = line.trim();
+                if (t.startsWith('[') && t.endsWith(']')) {
+                  if (inProf) flush();
+                  inProf = t.startsWith('[Profile');
+                } else if (inProf && t.includes('=')) {
+                  const [k, ...rest] = t.split('=');
+                  const val = rest.join('=').trim();
+                  if (k.trim() === 'Name') name = val;
+                  if (k.trim() === 'Path') p = val;
+                  if (k.trim() === 'Default') isDef = val === '1';
+                }
+              }
+              if (inProf) flush();
+            };
+
+            const appdata = process.env.APPDATA ?? '';
+            const winIni = path.join(appdata, 'Mozilla', 'Firefox', 'profiles.ini');
+            if (appdata && fs.existsSync(winIni)) {
+              parseIni(fs.readFileSync(winIni, 'utf8'), 'windows');
+            }
+
+            let linux = {
+              wslAvailable: false,
+              distro: wsl.defaultDistro,
+              installed: false,
+              binaryPath: null as string | null,
+              version: null as string | null,
+              wslgReady: false,
+              isDefaultBrowser: false,
+              defaultBrowserDesktop: null as string | null,
+              mimeHttpHandler: null as string | null,
+              guidance:
+                'WSL2 Linux environment is not installed yet. Enable WSL2 + Ubuntu first to run native Linux Firefox via WSLg.',
+            };
+
+            if (wsl.wslInstalled && wsl.defaultDistro) {
+              try {
+                const probeCmd =
+                  'echo "BIN=$(command -v firefox 2>/dev/null || true)"; ' +
+                  'echo "VER=$(firefox --version 2>/dev/null || true)"; ' +
+                  'echo "WSLG=$( [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] && echo yes || echo no )"; ' +
+                  'echo "DEF=$(xdg-settings get default-web-browser 2>/dev/null || true)"; ' +
+                  'echo "MIME=$(xdg-mime query default x-scheme-handler/https 2>/dev/null || true)"';
+                const out = await execFileAsync('wsl.exe', ['-d', wsl.defaultDistro, '--', 'bash', '-lc', probeCmd], {
+                  encoding: 'buffer',
+                  env: { ...process.env, WSL_UTF8: '1' },
+                });
+                const text = decodeWslBuffer(out.stdout as unknown as Buffer);
+                const map: Record<string, string> = {};
+                for (const l of text.split(/\r?\n/)) {
+                  const idx = l.indexOf('=');
+                  if (idx > 0) map[l.slice(0, idx)] = l.slice(idx + 1).trim();
+                }
+                const installed = Boolean(map.BIN);
+                if (installed) {
+                  try {
+                    const iniOut = await execFileAsync(
+                      'wsl.exe',
+                      ['-d', wsl.defaultDistro, '--', 'bash', '-lc', 'cat ~/.mozilla/firefox/profiles.ini 2>/dev/null || true'],
+                      { encoding: 'buffer', env: { ...process.env, WSL_UTF8: '1' } }
+                    );
+                    parseIni(decodeWslBuffer(iniOut.stdout as unknown as Buffer), 'linux');
+                  } catch {
+                    // ignore missing profiles.ini
+                  }
+                }
+                linux = {
+                  wslAvailable: true,
+                  distro: wsl.defaultDistro,
+                  installed,
+                  binaryPath: map.BIN || null,
+                  version: map.VER || null,
+                  wslgReady: map.WSLG === 'yes',
+                  isDefaultBrowser: (map.DEF ?? '').toLowerCase().includes('firefox'),
+                  defaultBrowserDesktop: map.DEF || null,
+                  mimeHttpHandler: map.MIME || null,
+                  guidance: installed
+                    ? `Linux Firefox is installed in ${wsl.defaultDistro}.`
+                    : `Firefox is not installed in ${wsl.defaultDistro} yet. Use 'Install Firefox in Linux' to run setup-firefox-default.sh.`,
+                };
+              } catch (err: unknown) {
+                linux = {
+                  ...linux,
+                  wslAvailable: true,
+                  guidance: `Failed probing ${wsl.defaultDistro}: ${err instanceof Error ? err.message : String(err)}`,
+                };
+              }
+            }
+
+            const preferredTarget =
+              linux.installed && linux.wslgReady ? 'linux-wslg' : win.installed ? 'windows-host' : 'unavailable';
+
+            sendJson(res, 200, {
+              linux,
+              windows: {
+                installed: win.installed,
+                executablePath: win.executablePath,
+                version: win.version,
+                guidance: win.installGuidance,
+              },
+              preferredTarget,
+              profiles,
+            });
+            return;
+          }
+          if (route === 'firefox/launch-argus') {
+            const requested = String(body.target ?? 'auto');
+            const targetUrl = typeof body.url === 'string' && /^https?:\/\//.test(body.url) ? body.url : undefined;
+            const profile = typeof body.profile === 'string' && body.profile.trim() ? body.profile.trim() : undefined;
+            const win = detectFirefox();
+            const wsl = await detectWsl();
+
+            const canLinux = wsl.wslInstalled && Boolean(wsl.defaultDistro);
+            let resolved = requested;
+            if (resolved === 'auto') {
+              resolved = canLinux ? 'linux-wslg' : win.installed ? 'windows-host' : 'unavailable';
+            }
+
+            if (resolved === 'linux-wslg') {
+              if (!canLinux || !wsl.defaultDistro) {
+                sendJson(res, 400, { error: 'WSL2 Linux environment is not available.' });
+                return;
+              }
+              const args = ['-d', wsl.defaultDistro, '--', 'firefox'];
+              if (profile) args.push('-P', profile);
+              if (targetUrl) args.push(targetUrl);
+              execFile('wsl.exe', args);
+              sendJson(res, 200, { message: `Launched Linux Firefox in ${wsl.defaultDistro} (WSLg)` });
+              return;
+            }
+            if (resolved === 'windows-host') {
+              if (!win.installed || !win.executablePath) {
+                sendJson(res, 404, { error: win.installGuidance });
+                return;
+              }
+              const args: string[] = [];
+              if (profile) args.push('-P', profile);
+              if (targetUrl) args.push(targetUrl);
+              execFile(win.executablePath, args);
+              sendJson(res, 200, { message: 'Launched Mozilla Firefox (Windows Host)' });
+              return;
+            }
+            sendJson(res, 404, {
+              error: 'Mozilla Firefox is not installed in WSL2 Linux or on the Windows host.',
+            });
             return;
           }
           if (route === 'firefox/launch') {

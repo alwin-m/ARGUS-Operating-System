@@ -1,4 +1,5 @@
 mod db;
+mod firefox;
 mod fs_ops;
 mod security;
 mod sys_info;
@@ -8,6 +9,9 @@ mod wsl;
 use db::{
     init_db, load_snapshot, save_pinned_apps, save_preferences, save_shortcuts,
     ArgusPreferences, ArgusStateSnapshot, DesktopShortcut,
+};
+use firefox::{
+    get_full_firefox_status, launch_firefox_for_environment, FirefoxIntegrationStatus,
 };
 use fs_ops::DirectoryListing;
 use rusqlite::Connection;
@@ -76,6 +80,20 @@ fn get_firefox_status() -> FirefoxStatus {
 #[tauri::command]
 fn open_firefox(url: Option<String>) -> Result<(), String> {
     launch_firefox(url.as_deref())
+}
+
+#[tauri::command]
+fn get_firefox_integration_status() -> FirefoxIntegrationStatus {
+    get_full_firefox_status()
+}
+
+#[tauri::command]
+fn launch_argus_firefox(
+    target: String,
+    url: Option<String>,
+    profile: Option<String>,
+) -> Result<String, String> {
+    launch_firefox_for_environment(&target, url.as_deref(), profile.as_deref())
 }
 
 #[tauri::command]
@@ -156,6 +174,8 @@ pub fn run() {
             get_host_metrics,
             get_firefox_status,
             open_firefox,
+            get_firefox_integration_status,
+            launch_argus_firefox,
             probe_url,
             open_native_webview,
             get_security_events,

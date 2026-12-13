@@ -3,6 +3,7 @@ import type {
   ArgusStateSnapshot,
   DesktopShortcut,
   DirectoryListing,
+  FirefoxIntegrationStatus,
   FirefoxStatus,
   HostMetrics,
   LinuxCommandResult,
@@ -102,6 +103,42 @@ export const argusBridge = {
   async launchFirefox(url?: string): Promise<void> {
     if (isTauriRuntime()) return tauriInvoke<void>('open_firefox', { url: url ?? null });
     await apiPost('firefox/launch', { url });
+  },
+
+  async getFirefoxIntegrationStatus(): Promise<FirefoxIntegrationStatus> {
+    if (isTauriRuntime()) {
+      return tauriInvoke<FirefoxIntegrationStatus>('get_firefox_integration_status');
+    }
+    return apiGet<FirefoxIntegrationStatus>('firefox/integration');
+  },
+
+  async launchArgusFirefox(
+    target: 'auto' | 'linux-wslg' | 'windows-host',
+    url?: string,
+    profile?: string
+  ): Promise<string> {
+    if (isTauriRuntime()) {
+      return tauriInvoke<string>('launch_argus_firefox', {
+        target,
+        url: url ?? null,
+        profile: profile ?? null,
+      });
+    }
+    const res = await apiPost<{ message: string }>('firefox/launch-argus', { target, url, profile });
+    return res.message;
+  },
+
+  async installLinuxFirefox(distro: string): Promise<LinuxCommandResult> {
+    const cmd = 'bash scripts/linux/setup-firefox-default.sh';
+    return this.runWslCommand(distro, cmd);
+  },
+
+  async setLinuxDefaultBrowser(distro: string): Promise<LinuxCommandResult> {
+    const cmd =
+      'xdg-settings set default-web-browser argus-firefox.desktop || xdg-settings set default-web-browser firefox.desktop; ' +
+      'xdg-mime default argus-firefox.desktop x-scheme-handler/http x-scheme-handler/https text/html application/xhtml+xml || true; ' +
+      'xdg-settings get default-web-browser';
+    return this.runWslCommand(distro, cmd);
   },
 
   async probeUrl(url: string): Promise<UrlProbeResult> {

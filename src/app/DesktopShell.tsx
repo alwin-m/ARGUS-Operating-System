@@ -20,6 +20,7 @@ import type {
   ArgusPreferences,
   ArgusStateSnapshot,
   DesktopShortcut,
+  FirefoxIntegrationStatus,
   FirefoxStatus,
   HostMetrics,
   NotificationItem,
@@ -41,7 +42,7 @@ const FALLBACK_PREFS: ArgusPreferences = {
   iconSize: 'medium',
   clock24h: true,
   fontSize: 13,
-  defaultBrowser: 'integrated',
+  defaultBrowser: 'firefox',
   searchEngine: 'google',
   homepage: 'https://www.google.com',
   activeWorkspaceId: 'ws-1',
@@ -75,6 +76,7 @@ export function DesktopShell() {
   const [wslStatus, setWslStatus] = useState<WslEnvironmentStatus | null>(null);
   const [wslChecking, setWslChecking] = useState(false);
   const [firefoxStatus, setFirefoxStatus] = useState<FirefoxStatus | null>(null);
+  const [firefoxIntegration, setFirefoxIntegration] = useState<FirefoxIntegrationStatus | null>(null);
 
   const [windows, setWindows] = useState<WindowInstance[]>([]);
   const [topZ, setTopZ] = useState(10);
@@ -107,14 +109,16 @@ export function DesktopShell() {
   const refreshLinuxAndHost = useCallback(async () => {
     setWslChecking(true);
     try {
-      const [metrics, wsl, ff] = await Promise.all([
+      const [metrics, wsl, ff, ffFull] = await Promise.all([
         argusBridge.getHostMetrics(),
         argusBridge.checkWslEnvironment(),
         argusBridge.getFirefoxStatus(),
+        argusBridge.getFirefoxIntegrationStatus().catch(() => null),
       ]);
       setHostMetrics(metrics);
       setWslStatus(wsl);
       setFirefoxStatus(ff);
+      setFirefoxIntegration(ffFull);
     } finally {
       setWslChecking(false);
     }
@@ -155,32 +159,33 @@ export function DesktopShell() {
     document.documentElement.style.setProperty('--argus-font-size', `${state.preferences.fontSize}px`);
   }, [state.preferences]);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.ctrlKey && e.code === 'Space') {
-        e.preventDefault();
-        setLauncherOpen((v) => !v);
-      } else if ((e.altKey || (e.ctrlKey && e.altKey)) && e.key === 'Tab') {
-        e.preventDefault();
-        setSwitcherOpen(true);
-        setSwitcherIndex((prev) => prev + 1);
-      } else if (e.key === 'Escape') {
-        setLauncherOpen(false);
-        setQuickSettingsOpen(false);
-        setNotificationsOpen(false);
-        setSwitcherOpen(false);
+  const launchApp = useCallback((appId: AppId, initialData?: Record<string, string>) => {
+    // Route external URLs directly to Mozilla Firefox when configured as default and installed.
+    if (
+      appId === 'browser' &&
+      initialData?.initialUrl &&
+      state.preferences.defaultBrowser !== 'integrated'
+    ) {
+      const target = state.preferences.defaultBrowser === 'firefox-windows' ? 'windows-host' : 'auto';
+      const canLaunch =
+        target === 'windows-host'
+          ? Boolean(firefoxIntegration?.windows.installed || firefoxStatus?.installed)
+          : Boolean(
+              (firefoxIntegration?.linux.installed && firefoxIntegration.linux.wslgReady) ||
+                firefoxIntegration?.windows.installed ||
+                firefoxStatus?.installed
+            );
+      if (canLaunch) {
+        void argusBridge
+          .launchArgusFirefox(target, initialData.initialUrl)
+          .then((msg) => pushNotification('Firefox Launched', msg, 'success'))
+          .catch((err: unknown) =>
+            pushNotification('Firefox Launch Error', err instanceof Error ? err.message : String(err), 'error')
+          );
+        return;
       }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+    }
 
-  const updatePreferences = (next: ArgusPreferences) => {
-    setState((prev) => ({ ...prev, preferences: next }));
-    void argusBridge.savePreferences(next);
-  };
-
-  const launchApp = (appId: AppId, initialData?: Record<string, string>) => {
     const def = getAppDefinition(appId);
     const nextZ = topZ + 1;
     const offset = (windows.length % 6) * 26;
@@ -204,6 +209,34 @@ export function DesktopShell() {
     setActiveWindowId(winId);
     setQuickSettingsOpen(false);
     setNotificationsOpen(false);
+  }, [firefoxIntegration, firefoxStatus, pushNotification, state.preferences.activeWorkspaceId, state.preferences.defaultBrowser, topZ, windows.length]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.code === 'Space') {
+        e.preventDefault();
+        setLauncherOpen((v) => !v);
+      } else if (e.ctrlKey && e.altKey && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        launchApp('browser');
+      } else if ((e.altKey || (e.ctrlKey && e.altKey)) && e.key === 'Tab') {
+        e.preventDefault();
+        setSwitcherOpen(true);
+        setSwitcherIndex((prev) => prev + 1);
+      } else if (e.key === 'Escape') {
+        setLauncherOpen(false);
+        setQuickSettingsOpen(false);
+        setNotificationsOpen(false);
+        setSwitcherOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [launchApp]);
+
+  const updatePreferences = (next: ArgusPreferences) => {
+    setState((prev) => ({ ...prev, preferences: next }));
+    void argusBridge.savePreferences(next);
   };
 
   const focusWindow = (winId: string) => {
@@ -328,7 +361,10 @@ export function DesktopShell() {
             preferences={state.preferences}
             bookmarks={state.bookmarks}
             firefoxStatus={firefoxStatus}
+            firefoxIntegration={firefoxIntegration}
             initialUrl={win.initialData?.initialUrl}
+            onRefreshFirefox={() => void refreshLinuxAndHost()}
+            onOpenDefaultApps={() => launchApp('settings', { initialTab: 'default-apps' })}
           />
         );
       case 'system-monitor':
@@ -348,9 +384,11 @@ export function DesktopShell() {
             preferences={state.preferences}
             hostMetrics={hostMetrics}
             wslStatus={wslStatus}
+            firefoxIntegration={firefoxIntegration}
             initialTab={win.initialData?.initialTab}
             onUpdatePreferences={updatePreferences}
             onResetDefaults={() => updatePreferences(FALLBACK_PREFS)}
+            onRefreshSystem={() => void refreshLinuxAndHost()}
           />
         );
     }

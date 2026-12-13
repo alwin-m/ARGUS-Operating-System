@@ -36,7 +36,7 @@ impl Default for ArgusPreferences {
             icon_size: "medium".to_string(),
             clock24h: true,
             font_size: 13,
-            default_browser: "integrated".to_string(),
+            default_browser: "firefox".to_string(),
             search_engine: "google".to_string(),
             homepage: "https://www.google.com".to_string(),
             active_workspace_id: "ws-1".to_string(),

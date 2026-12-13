@@ -38,12 +38,12 @@ export const APP_CATALOG: AppDefinition[] = [
   },
   {
     id: 'browser',
-    name: 'ARGUS Browser',
-    shortName: 'Browser',
+    name: 'Firefox Browser',
+    shortName: 'Firefox',
     category: 'Internet',
-    description: 'Integrated web browsing with bookmarks, tabs, and Firefox integration.',
+    description: 'Official ARGUS OS default browser (Linux WSLg Firefox, Windows Firefox & WebView fallback).',
     icon: 'globe',
-    defaultSize: { width: 920, height: 580 },
+    defaultSize: { width: 940, height: 600 },
   },
   {
     id: 'linux-manager',

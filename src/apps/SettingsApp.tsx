@@ -1,27 +1,37 @@
-import { Image, Info, Monitor, Palette, RotateCcw, Server } from 'lucide-react';
+import { Globe, Image, Info, Monitor, Palette, RotateCcw, Server } from 'lucide-react';
 import { useState } from 'react';
 import { BUILTIN_WALLPAPERS } from '../app/appCatalog';
 import { argusBridge } from '../services/bridge';
-import type { ArgusPreferences, HostMetrics, WslEnvironmentStatus } from '../types/argus';
+import type {
+  ArgusPreferences,
+  FirefoxIntegrationStatus,
+  HostMetrics,
+  WslEnvironmentStatus,
+} from '../types/argus';
 
 interface SettingsAppProps {
   preferences: ArgusPreferences;
   hostMetrics: HostMetrics | null;
   wslStatus: WslEnvironmentStatus | null;
+  firefoxIntegration?: FirefoxIntegrationStatus | null;
   initialTab?: string;
   onUpdatePreferences: (next: ArgusPreferences) => void;
   onResetDefaults: () => void;
+  onRefreshSystem?: () => void;
 }
 
 export function SettingsApp({
   preferences,
   hostMetrics,
   wslStatus,
+  firefoxIntegration,
   initialTab,
   onUpdatePreferences,
   onResetDefaults,
+  onRefreshSystem,
 }: SettingsAppProps) {
   const [tab, setTab] = useState(initialTab ?? 'personalization');
+  const [defaultActionMsg, setDefaultActionMsg] = useState<string | null>(null);
 
   const handleUploadWallpaper = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -53,6 +63,9 @@ export function SettingsApp({
         </button>
         <button className="context-item" onClick={() => setTab('desktop')}>
           <Monitor size={14} /> Dock & Desktop
+        </button>
+        <button className="context-item" onClick={() => setTab('default-apps')}>
+          <Globe size={14} /> Default Applications
         </button>
         <button className="context-item" onClick={() => setTab('linux')}>
           <Server size={14} /> Linux & System
@@ -219,6 +232,149 @@ export function SettingsApp({
                 <RotateCcw size={14} /> Reset Preferences to Default
               </button>
             </div>
+          </div>
+        )}
+
+        {tab === 'default-apps' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <h3 style={{ margin: 0 }}>Default Applications & Browser Settings</h3>
+
+            <div className="argus-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <strong>Default Web Browser</strong>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {[
+                  { id: 'firefox', label: 'Mozilla Firefox (Linux WSL2 Preferred)' },
+                  { id: 'firefox-windows', label: 'Mozilla Firefox (Windows Host)' },
+                  { id: 'integrated', label: 'ARGUS Integrated WebView' },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    className={`argus-btn ${preferences.defaultBrowser === opt.id ? 'argus-btn-primary' : ''}`}
+                    onClick={() =>
+                      onUpdatePreferences({
+                        ...preferences,
+                        defaultBrowser: opt.id as ArgusPreferences['defaultBrowser'],
+                      })
+                    }
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--argus-text-muted)' }}>
+                Controls HTTP/HTTPS links, desktop URL shortcuts, and Ctrl+Alt+B browser launch.
+              </div>
+            </div>
+
+            <div className="argus-card" style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12.5 }}>
+              <strong>Linux Guest Firefox (WSL2 + WSLg)</strong>
+              <div>WSL2 Available: {firefoxIntegration?.linux.wslAvailable ? 'Yes' : 'No'}</div>
+              <div>Linux Firefox Installed: {firefoxIntegration?.linux.installed ? 'Yes' : 'No'}</div>
+              <div>
+                XDG Default Handler:{' '}
+                <code>{firefoxIntegration?.linux.defaultBrowserDesktop ?? 'Not set / Unavailable'}</code>
+              </div>
+              <div>
+                HTTPS MIME Handler:{' '}
+                <code>{firefoxIntegration?.linux.mimeHttpHandler ?? 'Not set / Unavailable'}</code>
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--argus-text-muted)' }}>
+                {firefoxIntegration?.linux.guidance ?? 'Checking Linux Firefox status...'}
+              </div>
+
+              {firefoxIntegration?.linux.wslAvailable && firefoxIntegration.linux.distro && (
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
+                  {!firefoxIntegration.linux.installed && (
+                    <button
+                      className="argus-btn argus-btn-primary"
+                      onClick={() => {
+                        const distro = firefoxIntegration.linux.distro!;
+                        void argusBridge.installLinuxFirefox(distro).then((r) => {
+                          setDefaultActionMsg(r.stdout || r.stderr || 'Firefox installation finished.');
+                          onRefreshSystem?.();
+                        });
+                      }}
+                    >
+                      Install Firefox in {firefoxIntegration.linux.distro}
+                    </button>
+                  )}
+                  {firefoxIntegration.linux.installed && (
+                    <button
+                      className="argus-btn argus-btn-primary"
+                      onClick={() => {
+                        const distro = firefoxIntegration.linux.distro!;
+                        void argusBridge.setLinuxDefaultBrowser(distro).then((r) => {
+                          setDefaultActionMsg(`Linux default browser updated: ${r.stdout}`);
+                          onRefreshSystem?.();
+                        });
+                      }}
+                    >
+                      Set Firefox as Linux Default (xdg-settings)
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="argus-card" style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12.5 }}>
+              <strong>Windows Host Firefox</strong>
+              <div>Installed: {firefoxIntegration?.windows.installed ? 'Yes' : 'No'}</div>
+              <div style={{ fontSize: 12, color: 'var(--argus-text-muted)' }}>
+                {firefoxIntegration?.windows.guidance ?? 'Not checked yet.'}
+              </div>
+            </div>
+
+            <div className="argus-card" style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12.5 }}>
+              <strong>Detected Firefox Profiles & Permissions</strong>
+              {firefoxIntegration?.profiles.length ? (
+                firefoxIntegration.profiles.map((prof) => (
+                  <div
+                    key={`${prof.environment}-${prof.name}`}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      padding: '6px 8px',
+                      background: 'var(--argus-bg-input)',
+                      borderRadius: 6,
+                    }}
+                  >
+                    <div>
+                      <strong>{prof.name}</strong> ({prof.environment}) {prof.isDefault ? '· Default' : ''}
+                      <div style={{ fontSize: 11, color: 'var(--argus-text-muted)' }}>{prof.path}</div>
+                    </div>
+                    <button
+                      className="argus-btn"
+                      onClick={() =>
+                        void argusBridge
+                          .launchArgusFirefox(
+                            prof.environment === 'linux' ? 'linux-wslg' : 'windows-host',
+                            undefined,
+                            prof.name
+                          )
+                          .then(setDefaultActionMsg)
+                          .catch((e: unknown) => setDefaultActionMsg(e instanceof Error ? e.message : String(e)))
+                      }
+                    >
+                      Launch Profile
+                    </button>
+                  </div>
+                ))
+              ) : (
+                <div style={{ fontSize: 12, color: 'var(--argus-text-muted)' }}>
+                  No Firefox profiles detected yet (profiles appear after Firefox is installed and initialized).
+                </div>
+              )}
+              <div style={{ fontSize: 11.5, color: 'var(--argus-text-muted)' }}>
+                Permissions Policy: TLS certificate validation is strictly enforced; websites never receive shell or host filesystem access.
+              </div>
+            </div>
+
+            {defaultActionMsg && (
+              <div className="argus-card" style={{ color: '#fbbf24', fontSize: 12 }}>
+                {defaultActionMsg}
+              </div>
+            )}
           </div>
         )}
 
