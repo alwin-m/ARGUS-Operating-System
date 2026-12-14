@@ -38,6 +38,7 @@ src-tauri/target/
 *.msi
 *.nsis
 argus-dev-state.json
+.argus-recycle-bin/
 
 # OS / Editor artifacts
 .DS_Store

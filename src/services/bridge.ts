@@ -3,11 +3,14 @@ import type {
   ArgusStateSnapshot,
   DesktopShortcut,
   DirectoryListing,
+  DnsResolutionResult,
   FirefoxIntegrationStatus,
   FirefoxStatus,
   HostMetrics,
   LinuxCommandResult,
+  NetworkAdapterInfo,
   SecurityEventsResponse,
+  TrashItem,
   UrlProbeResult,
   WorkspaceItem,
   WslEnvironmentStatus,
@@ -178,5 +181,48 @@ export const argusBridge = {
   async deleteEntry(path: string): Promise<void> {
     if (isTauriRuntime()) return tauriInvoke<void>('fs_delete_entry', { path });
     await apiPost('fs/delete', { path });
+  },
+
+  async copyEntry(srcPath: string, destDir: string): Promise<string> {
+    if (isTauriRuntime()) return tauriInvoke<string>('fs_copy_entry', { srcPath, destDir });
+    const out = await apiPost<{ path: string }>('fs/copy', { srcPath, destDir });
+    return out.path;
+  },
+
+  async moveEntry(srcPath: string, destDir: string): Promise<string> {
+    if (isTauriRuntime()) return tauriInvoke<string>('fs_move_entry', { srcPath, destDir });
+    const out = await apiPost<{ path: string }>('fs/move', { srcPath, destDir });
+    return out.path;
+  },
+
+  async moveToTrash(path: string): Promise<TrashItem> {
+    if (isTauriRuntime()) return tauriInvoke<TrashItem>('fs_trash_move', { path });
+    return apiPost<TrashItem>('fs/trash/move', { path });
+  },
+
+  async listTrash(): Promise<TrashItem[]> {
+    if (isTauriRuntime()) return tauriInvoke<TrashItem[]>('fs_trash_list');
+    return apiGet<TrashItem[]>('fs/trash/list');
+  },
+
+  async restoreFromTrash(trashId: string): Promise<string> {
+    if (isTauriRuntime()) return tauriInvoke<string>('fs_trash_restore', { trashId });
+    const out = await apiPost<{ path: string }>('fs/trash/restore', { trashId });
+    return out.path;
+  },
+
+  async emptyTrash(): Promise<void> {
+    if (isTauriRuntime()) return tauriInvoke<void>('fs_trash_empty');
+    await apiPost('fs/trash/empty', {});
+  },
+
+  async getNetworkAdapters(): Promise<NetworkAdapterInfo[]> {
+    if (isTauriRuntime()) return tauriInvoke<NetworkAdapterInfo[]>('get_network_adapters');
+    return apiGet<NetworkAdapterInfo[]>('network/adapters');
+  },
+
+  async resolveDns(hostname: string): Promise<DnsResolutionResult> {
+    if (isTauriRuntime()) return tauriInvoke<DnsResolutionResult>('resolve_dns', { hostname });
+    return apiPost<DnsResolutionResult>('network/dns', { hostname });
   },
 };

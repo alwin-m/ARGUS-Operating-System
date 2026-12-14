@@ -33,10 +33,11 @@ Status legend: `[DONE]` · `[IN PROGRESS]` · `[NEXT]` · `[PLANNED]` · `[BLOCK
   - *Files:* `tests/argus/DesktopShell.test.tsx`, `tests/argus/BrowserAndWindow.test.tsx`
 
 ## Milestone 2 — File Manager, Recycle Bin & Network Manager (Sprint 2)
-- `[NEXT]` File Explorer: Rename, Copy/Cut/Paste, Move, Sort by Name/Size/Date, File Properties modal, drag-and-drop
-- `[NEXT]` Virtual Recycle Bin (`~/.argus-trash` / app-data vault): Restore deleted items, Empty Recycle Bin with confirmation
-- `[NEXT]` Terminal Polish: `ArrowUp`/`ArrowDown` history navigation, font-size control, WSL distro selector
-- `[NEXT]` Network Manager App: Real DNS resolution check, HTTPS reachability diagnostics, adapter listing, proxy/DNS config
+- `[DONE]` **File Explorer Upgrades:** Rename, Copy/Cut/Paste, Move, Sort by Name/Type/Size/Modified, File Properties modal (`FileExplorerApp.tsx`, `fs_ops.rs`, `vite-argus-bridge.ts`)
+- `[DONE]` **Virtual Recycle Bin:** Safe delete to ARGUS Recycle Bin (`trash_move`, `trash_list`, `trash_restore`, `trash_empty`), Restore to original path, Empty Recycle Bin confirmation
+- `[DONE]` **Terminal Polish:** `ArrowUp`/`ArrowDown` command history recall, font-size controls (`A-`/`A+`), copy output, WSL distro selector (`TerminalApp.tsx`)
+- `[DONE]` **Network Manager App:** Real host network adapters, live DNS lookup, and HTTPS connectivity diagnostics (`NetworkManagerApp.tsx`, `network.rs`, `vite-argus-bridge.ts`)
+- `[DONE]` **Sprint 2 Verification:** `tests/argus/Sprint2Features.test.tsx` + `tsc --noEmit && vite build` passing
 
 ## Milestone 3 — Authentication, Profiles & Session Lifecycle (Sprint 3)
 - `[PLANNED]` First-launch Setup Wizard (username, password, confirmation, theme, privacy defaults)

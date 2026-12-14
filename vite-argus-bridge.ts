@@ -1,3 +1,4 @@
+import dns from 'node:dns/promises';
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -9,6 +10,7 @@ import type { Plugin } from 'vite';
 const execFileAsync = promisify(execFile);
 
 const DEV_STATE_FILE = path.resolve(process.cwd(), 'argus-dev-state.json');
+const TRASH_DIR = path.resolve(process.cwd(), '.argus-recycle-bin');
 
 interface DevState {
   preferences: Record<string, unknown>;
@@ -43,7 +45,16 @@ const DEFAULT_STATE: DevState = {
     { id: 'sc-linux', label: 'Linux Environment', kind: 'app', target: 'linux-manager', icon: 'server', x: 28, y: 224 },
     { id: 'sc-browser', label: 'Firefox Browser', kind: 'app', target: 'browser', icon: 'globe', x: 28, y: 324 },
   ],
-  pinnedApps: ['files', 'terminal', 'browser', 'linux-manager', 'system-monitor', 'security-center', 'settings'],
+  pinnedApps: [
+    'files',
+    'terminal',
+    'browser',
+    'linux-manager',
+    'system-monitor',
+    'security-center',
+    'network-manager',
+    'settings',
+  ],
   workspaces: [
     { id: 'ws-1', name: 'Workspace 1', sortOrder: 0 },
     { id: 'ws-2', name: 'Linux Dev', sortOrder: 1 },
@@ -675,6 +686,154 @@ export function argusDevBridgePlugin(): Plugin {
             }
             fs.rmSync(target, { recursive: true, force: false });
             sendJson(res, 200, { ok: true });
+            return;
+          }
+          if (route === 'fs/copy') {
+            const src = String(body.srcPath ?? '');
+            const destDir = String(body.destDir ?? '');
+            const dst = path.join(destDir, path.basename(src));
+            if (isProtectedPath(src) || isProtectedPath(dst)) {
+              sendJson(res, 403, { error: 'Protected path refused' });
+              return;
+            }
+            if (fs.existsSync(dst)) {
+              sendJson(res, 409, { error: `Destination already exists: ${dst}` });
+              return;
+            }
+            fs.cpSync(src, dst, { recursive: true });
+            sendJson(res, 200, { path: dst });
+            return;
+          }
+          if (route === 'fs/move') {
+            const src = String(body.srcPath ?? '');
+            const destDir = String(body.destDir ?? '');
+            const dst = path.join(destDir, path.basename(src));
+            if (isProtectedPath(src) || isProtectedPath(dst)) {
+              sendJson(res, 403, { error: 'Protected path refused' });
+              return;
+            }
+            if (fs.existsSync(dst)) {
+              sendJson(res, 409, { error: `Destination already exists: ${dst}` });
+              return;
+            }
+            try {
+              fs.renameSync(src, dst);
+            } catch {
+              fs.cpSync(src, dst, { recursive: true });
+              fs.rmSync(src, { recursive: true, force: false });
+            }
+            sendJson(res, 200, { path: dst });
+            return;
+          }
+          if (route === 'fs/trash/list') {
+            const idxPath = path.join(TRASH_DIR, 'index.json');
+            const items = fs.existsSync(idxPath) ? JSON.parse(fs.readFileSync(idxPath, 'utf8')) : [];
+            sendJson(res, 200, items);
+            return;
+          }
+          if (route === 'fs/trash/move') {
+            const target = path.resolve(String(body.path ?? ''));
+            if (isProtectedPath(target) || !fs.existsSync(target)) {
+              sendJson(res, 400, { error: 'Invalid or protected path' });
+              return;
+            }
+            const st = fs.statSync(target);
+            const trashId = `trash_${Date.now()}`;
+            const itemsDir = path.join(TRASH_DIR, 'items');
+            fs.mkdirSync(itemsDir, { recursive: true });
+            const stored = path.join(itemsDir, trashId);
+            try {
+              fs.renameSync(target, stored);
+            } catch {
+              fs.cpSync(target, stored, { recursive: true });
+              fs.rmSync(target, { recursive: true, force: false });
+            }
+            const idxPath = path.join(TRASH_DIR, 'index.json');
+            const existing = fs.existsSync(idxPath) ? JSON.parse(fs.readFileSync(idxPath, 'utf8')) : [];
+            const item = {
+              trashId,
+              name: path.basename(target),
+              originalPath: target,
+              isDir: st.isDirectory(),
+              sizeBytes: st.isDirectory() ? 0 : st.size,
+              deletedAt: new Date().toISOString(),
+            };
+            fs.writeFileSync(idxPath, JSON.stringify([item, ...existing], null, 2), 'utf8');
+            sendJson(res, 200, item);
+            return;
+          }
+          if (route === 'fs/trash/restore') {
+            const trashId = String(body.trashId ?? '');
+            const idxPath = path.join(TRASH_DIR, 'index.json');
+            const existing: Array<{ trashId: string; originalPath: string }> = fs.existsSync(idxPath)
+              ? JSON.parse(fs.readFileSync(idxPath, 'utf8'))
+              : [];
+            const item = existing.find((x) => x.trashId === trashId);
+            if (!item) {
+              sendJson(res, 404, { error: 'Recycle bin item not found' });
+              return;
+            }
+            const stored = path.join(TRASH_DIR, 'items', trashId);
+            if (isProtectedPath(item.originalPath) || fs.existsSync(item.originalPath)) {
+              sendJson(res, 409, { error: `Cannot restore: ${item.originalPath} exists or is protected` });
+              return;
+            }
+            fs.mkdirSync(path.dirname(item.originalPath), { recursive: true });
+            try {
+              fs.renameSync(stored, item.originalPath);
+            } catch {
+              fs.cpSync(stored, item.originalPath, { recursive: true });
+              fs.rmSync(stored, { recursive: true, force: false });
+            }
+            fs.writeFileSync(
+              idxPath,
+              JSON.stringify(existing.filter((x) => x.trashId !== trashId), null, 2),
+              'utf8'
+            );
+            sendJson(res, 200, { path: item.originalPath });
+            return;
+          }
+          if (route === 'fs/trash/empty') {
+            fs.rmSync(path.join(TRASH_DIR, 'items'), { recursive: true, force: true });
+            fs.mkdirSync(TRASH_DIR, { recursive: true });
+            fs.writeFileSync(path.join(TRASH_DIR, 'index.json'), '[]', 'utf8');
+            sendJson(res, 200, { ok: true });
+            return;
+          }
+          if (route === 'network/adapters') {
+            const nets = os.networkInterfaces();
+            const adapters = Object.entries(nets).map(([name, infos]) => ({
+              name,
+              addresses: (infos ?? []).map((i) => `${i.address}/${i.netmask}`),
+              internal: Boolean(infos?.every((i) => i.internal)),
+              mac: infos?.[0]?.mac ?? null,
+            }));
+            sendJson(res, 200, adapters);
+            return;
+          }
+          if (route === 'network/dns') {
+            const hostname = String(body.hostname ?? '').trim();
+            if (!hostname) {
+              sendJson(res, 400, { error: 'Hostname required' });
+              return;
+            }
+            const started = Date.now();
+            try {
+              const records = await dns.lookup(hostname, { all: true });
+              sendJson(res, 200, {
+                hostname,
+                resolvedIps: Array.from(new Set(records.map((r) => r.address))),
+                latencyMs: Date.now() - started,
+                error: null,
+              });
+            } catch (err: unknown) {
+              sendJson(res, 200, {
+                hostname,
+                resolvedIps: [],
+                latencyMs: Date.now() - started,
+                error: err instanceof Error ? err.message : 'DNS lookup failed',
+              });
+            }
             return;
           }
           sendJson(res, 404, { error: `Unknown API route: ${route}` });

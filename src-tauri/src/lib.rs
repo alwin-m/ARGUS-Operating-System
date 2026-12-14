@@ -1,6 +1,7 @@
 mod db;
 mod firefox;
 mod fs_ops;
+mod network;
 mod security;
 mod sys_info;
 mod wallpaper;
@@ -13,7 +14,11 @@ use db::{
 use firefox::{
     get_full_firefox_status, launch_firefox_for_environment, FirefoxIntegrationStatus,
 };
-use fs_ops::DirectoryListing;
+use fs_ops::{
+    copy_entry, move_entry, trash_empty, trash_list, trash_move, trash_restore, DirectoryListing,
+    TrashItem,
+};
+use network::{list_network_adapters, resolve_dns_host, DnsResolutionResult, NetworkAdapterInfo};
 use rusqlite::Connection;
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -142,6 +147,46 @@ fn fs_rename_entry(path: String, new_name: String) -> Result<String, String> {
 }
 
 #[tauri::command]
+fn fs_copy_entry(src_path: String, dest_dir: String) -> Result<String, String> {
+    copy_entry(&src_path, &dest_dir)
+}
+
+#[tauri::command]
+fn fs_move_entry(src_path: String, dest_dir: String) -> Result<String, String> {
+    move_entry(&src_path, &dest_dir)
+}
+
+#[tauri::command]
+fn fs_trash_move(state: State<'_, AppState>, path: String) -> Result<TrashItem, String> {
+    trash_move(&path, &state.data_dir.join("recycle-bin"))
+}
+
+#[tauri::command]
+fn fs_trash_list(state: State<'_, AppState>) -> Vec<TrashItem> {
+    trash_list(&state.data_dir.join("recycle-bin"))
+}
+
+#[tauri::command]
+fn fs_trash_restore(state: State<'_, AppState>, trash_id: String) -> Result<String, String> {
+    trash_restore(&trash_id, &state.data_dir.join("recycle-bin"))
+}
+
+#[tauri::command]
+fn fs_trash_empty(state: State<'_, AppState>) -> Result<(), String> {
+    trash_empty(&state.data_dir.join("recycle-bin"))
+}
+
+#[tauri::command]
+fn get_network_adapters() -> Vec<NetworkAdapterInfo> {
+    list_network_adapters()
+}
+
+#[tauri::command]
+fn resolve_dns(hostname: String) -> DnsResolutionResult {
+    resolve_dns_host(&hostname)
+}
+
+#[tauri::command]
 fn import_custom_wallpaper(
     state: State<'_, AppState>,
     source_path: String,
@@ -183,6 +228,14 @@ pub fn run() {
             fs_create_folder,
             fs_delete_entry,
             fs_rename_entry,
+            fs_copy_entry,
+            fs_move_entry,
+            fs_trash_move,
+            fs_trash_list,
+            fs_trash_restore,
+            fs_trash_empty,
+            get_network_adapters,
+            resolve_dns,
             import_custom_wallpaper,
         ])
         .run(tauri::generate_context!())

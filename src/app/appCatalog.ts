@@ -6,7 +6,7 @@ export interface AppDefinition {
   shortName: string;
   category: 'System' | 'Linux' | 'Internet' | 'Utilities';
   description: string;
-  icon: 'terminal' | 'folder' | 'globe' | 'server' | 'activity' | 'shield' | 'settings' | 'grid';
+  icon: 'terminal' | 'folder' | 'globe' | 'server' | 'activity' | 'shield' | 'network' | 'settings' | 'grid';
   defaultSize: { width: number; height: number };
 }
 
@@ -71,6 +71,15 @@ export const APP_CATALOG: AppDefinition[] = [
     description: 'Defensive Windows event visibility (Palantir WEF taxonomy) and isolation posture.',
     icon: 'shield',
     defaultSize: { width: 880, height: 560 },
+  },
+  {
+    id: 'network-manager',
+    name: 'Network Manager',
+    shortName: 'Network',
+    category: 'System',
+    description: 'Host adapters, live DNS lookup, and HTTPS connectivity diagnostics.',
+    icon: 'network',
+    defaultSize: { width: 800, height: 520 },
   },
   {
     id: 'settings',

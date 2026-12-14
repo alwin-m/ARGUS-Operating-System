@@ -12,6 +12,7 @@ export type AppId =
   | 'linux-manager'
   | 'system-monitor'
   | 'security-center'
+  | 'network-manager'
   | 'settings'
   | 'app-center';
 
@@ -126,6 +127,29 @@ export interface FileEntry {
   isDir: boolean;
   sizeBytes: number;
   modifiedEpochMs: number;
+}
+
+export interface TrashItem {
+  trashId: string;
+  name: string;
+  originalPath: string;
+  isDir: boolean;
+  sizeBytes: number;
+  deletedAt: string;
+}
+
+export interface NetworkAdapterInfo {
+  name: string;
+  addresses: string[];
+  internal: boolean;
+  mac: string | null;
+}
+
+export interface DnsResolutionResult {
+  hostname: string;
+  resolvedIps: string[];
+  latencyMs: number;
+  error: string | null;
 }
 
 export interface DirectoryListing {

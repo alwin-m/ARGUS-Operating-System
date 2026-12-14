@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { BrowserApp } from '../apps/BrowserApp';
 import { FileExplorerApp } from '../apps/FileExplorerApp';
 import { LinuxManagerApp } from '../apps/LinuxManagerApp';
+import { NetworkManagerApp } from '../apps/NetworkManagerApp';
 import { SecurityCenterApp } from '../apps/SecurityCenterApp';
 import { SettingsApp } from '../apps/SettingsApp';
 import { SystemMonitorApp } from '../apps/SystemMonitorApp';
@@ -65,6 +66,7 @@ export function DesktopShell() {
       'linux-manager',
       'system-monitor',
       'security-center',
+      'network-manager',
       'settings',
     ],
     workspaces: [{ id: 'ws-1', name: 'Workspace 1', sortOrder: 0 }],
@@ -377,6 +379,8 @@ export function DesktopShell() {
         );
       case 'security-center':
         return <SecurityCenterApp wslStatus={wslStatus} firefoxStatus={firefoxStatus} />;
+      case 'network-manager':
+        return <NetworkManagerApp />;
       case 'settings':
       default:
         return (
