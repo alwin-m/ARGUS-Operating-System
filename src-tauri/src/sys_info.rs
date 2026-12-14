@@ -164,6 +164,129 @@ pub fn probe_http_url(raw_url: &str) -> UrlProbeResult {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchResultItem {
+    pub title: String,
+    pub url: String,
+    pub snippet: String,
+    pub source: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchResponse {
+    pub query: String,
+    pub results: Vec<SearchResultItem>,
+    pub google_url: String,
+    pub duckduckgo_url: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReaderLink {
+    pub text: String,
+    pub url: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReaderPageResult {
+    pub url: String,
+    pub title: String,
+    pub paragraphs: Vec<String>,
+    pub links: Vec<ReaderLink>,
+    pub error: Option<String>,
+}
+
+pub fn search_web_via_curl(query: &str) -> SearchResponse {
+    let encoded: String = query
+        .trim()
+        .bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                (b as char).to_string()
+            }
+            b' ' => "+".to_string(),
+            _ => format!("%{b:02X}"),
+        })
+        .collect();
+
+    let mut results = Vec::new();
+    let wiki_url = format!(
+        "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch={encoded}&srlimit=8&format=json"
+    );
+    if let Ok(out) = Command::new("curl.exe").args(["-sSL", "--max-time", "5", &wiki_url]).output() {
+        if out.status.success() {
+            if let Ok(val) = serde_json::from_slice::<serde_json::Value>(&out.stdout) {
+                if let Some(arr) = val["query"]["search"].as_array() {
+                    for item in arr {
+                        let title = item["title"].as_str().unwrap_or("").to_string();
+                        let snippet = item["snippet"].as_str().unwrap_or("").to_string();
+                        if !title.is_empty() {
+                            let url = format!(
+                                "https://en.wikipedia.org/wiki/{}",
+                                title.replace(' ', "_")
+                            );
+                            results.push(SearchResultItem {
+                                title,
+                                url,
+                                snippet,
+                                source: "Wikipedia".to_string(),
+                            });
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    SearchResponse {
+        query: query.trim().to_string(),
+        results,
+        google_url: format!("https://www.google.com/search?q={encoded}"),
+        duckduckgo_url: format!("https://duckduckgo.com/?q={encoded}"),
+    }
+}
+
+pub fn fetch_reader_via_curl(raw_url: &str) -> ReaderPageResult {
+    if !(raw_url.starts_with("http://") || raw_url.starts_with("https://")) {
+        return ReaderPageResult {
+            url: raw_url.to_string(),
+            title: raw_url.to_string(),
+            paragraphs: vec![],
+            links: vec![],
+            error: Some("Only http:// and https:// URLs are supported.".to_string()),
+        };
+    }
+    match Command::new("curl.exe").args(["-sSL", "--max-time", "6", raw_url]).output() {
+        Ok(out) if out.status.success() => {
+            let text = String::from_utf8_lossy(&out.stdout).to_string();
+            ReaderPageResult {
+                url: raw_url.to_string(),
+                title: raw_url.to_string(),
+                paragraphs: vec![format!("Fetched {} bytes over HTTPS. For interactive JavaScript rendering use Native WebView2 or Firefox.", text.len())],
+                links: vec![],
+                error: None,
+            }
+        }
+        Ok(out) => ReaderPageResult {
+            url: raw_url.to_string(),
+            title: raw_url.to_string(),
+            paragraphs: vec![],
+            links: vec![],
+            error: Some(String::from_utf8_lossy(&out.stderr).trim().to_string()),
+        },
+        Err(e) => ReaderPageResult {
+            url: raw_url.to_string(),
+            title: raw_url.to_string(),
+            paragraphs: vec![],
+            links: vec![],
+            error: Some(e.to_string()),
+        },
+    }
+}
+
 pub fn launch_firefox(url: Option<&str>) -> Result<(), String> {
     let status = detect_firefox();
     let exe = status

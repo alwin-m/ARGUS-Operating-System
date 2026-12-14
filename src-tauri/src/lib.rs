@@ -24,8 +24,9 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use security::{query_windows_events, SecurityEventsResponse};
 use sys_info::{
-    collect_host_metrics, detect_firefox, launch_firefox, probe_http_url, FirefoxStatus,
-    HostMetrics, UrlProbeResult,
+    collect_host_metrics, detect_firefox, fetch_reader_via_curl, launch_firefox, probe_http_url,
+    search_web_via_curl, FirefoxStatus, HostMetrics, ReaderPageResult, SearchResponse,
+    UrlProbeResult,
 };
 use tauri::{Manager, State, WebviewUrl, WebviewWindowBuilder};
 use wsl::{detect_wsl_environment, execute_wsl_command, LinuxCommandResult, WslEnvironmentStatus};
@@ -104,6 +105,16 @@ fn launch_argus_firefox(
 #[tauri::command]
 fn probe_url(url: String) -> UrlProbeResult {
     probe_http_url(&url)
+}
+
+#[tauri::command]
+fn search_web_query(query: String) -> SearchResponse {
+    search_web_via_curl(&query)
+}
+
+#[tauri::command]
+fn fetch_reader_view(url: String) -> ReaderPageResult {
+    fetch_reader_via_curl(&url)
 }
 
 #[tauri::command]
@@ -222,6 +233,8 @@ pub fn run() {
             get_firefox_integration_status,
             launch_argus_firefox,
             probe_url,
+            search_web_query,
+            fetch_reader_view,
             open_native_webview,
             get_security_events,
             fs_list_dir,

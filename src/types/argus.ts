@@ -192,6 +192,28 @@ export interface FirefoxIntegrationStatus {
   profiles: FirefoxProfileInfo[];
 }
 
+export interface SearchResultItem {
+  title: string;
+  url: string;
+  snippet: string;
+  source: string;
+}
+
+export interface SearchResponse {
+  query: string;
+  results: SearchResultItem[];
+  googleUrl: string;
+  duckduckgoUrl: string;
+}
+
+export interface ReaderPageResult {
+  url: string;
+  title: string;
+  paragraphs: string[];
+  links: Array<{ text: string; url: string }>;
+  error: string | null;
+}
+
 export interface UrlProbeResult {
   url: string;
   reachable: boolean;

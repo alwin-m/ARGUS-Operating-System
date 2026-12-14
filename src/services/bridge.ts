@@ -9,6 +9,8 @@ import type {
   HostMetrics,
   LinuxCommandResult,
   NetworkAdapterInfo,
+  ReaderPageResult,
+  SearchResponse,
   SecurityEventsResponse,
   TrashItem,
   UrlProbeResult,
@@ -152,6 +154,16 @@ export const argusBridge = {
   async openBrowserWindow(url: string): Promise<void> {
     if (isTauriRuntime()) return tauriInvoke<void>('open_native_webview', { url });
     await apiPost('browser/open-external', { url });
+  },
+
+  async searchWeb(query: string): Promise<SearchResponse> {
+    if (isTauriRuntime()) return tauriInvoke<SearchResponse>('search_web_query', { query });
+    return apiPost<SearchResponse>('browser/search', { query });
+  },
+
+  async fetchReaderView(url: string): Promise<ReaderPageResult> {
+    if (isTauriRuntime()) return tauriInvoke<ReaderPageResult>('fetch_reader_view', { url });
+    return apiPost<ReaderPageResult>('browser/reader', { url });
   },
 
   async getSecurityEvents(limitPerChannel = 20): Promise<SecurityEventsResponse> {

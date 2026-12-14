@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DesktopShell } from '../../src/app/DesktopShell';
-import { BrowserApp, buildSearchOrUrl } from '../../src/apps/BrowserApp';
+import { BrowserApp, buildSearchOrUrl, toEmbeddableYoutubeUrl } from '../../src/apps/BrowserApp';
 import { argusBridge } from '../../src/services/bridge';
 import type { ArgusPreferences } from '../../src/types/argus';
 
@@ -40,9 +40,29 @@ describe('ARGUS Browser & Window Manager (Sprint 1)', () => {
       };
     });
     vi.spyOn(argusBridge, 'openBrowserWindow').mockResolvedValue();
+    vi.spyOn(argusBridge, 'searchWeb').mockResolvedValue({
+      query: 'Python programming',
+      results: [
+        {
+          title: 'Python (programming language)',
+          url: 'https://en.wikipedia.org/wiki/Python_(programming_language)',
+          snippet: 'Python is a high-level general-purpose programming language.',
+          source: 'Wikipedia (In-Browser Viewable)',
+        },
+      ],
+      googleUrl: 'https://www.google.com/search?q=Python%20programming',
+      duckduckgoUrl: 'https://duckduckgo.com/?q=Python%20programming',
+    });
+    vi.spyOn(argusBridge, 'fetchReaderView').mockResolvedValue({
+      url: 'https://github.com',
+      title: 'GitHub',
+      paragraphs: ['GitHub is where over 100 million developers shape the future of software.'],
+      links: [],
+      error: null,
+    });
   });
 
-  it('builds real search engine queries and preserves URLs', () => {
+  it('builds real search engine queries, preserves URLs, and embeds YouTube watch links', () => {
     expect(buildSearchOrUrl('Python programming', 'google')).toBe(
       'https://www.google.com/search?q=Python%20programming'
     );
@@ -51,9 +71,15 @@ describe('ARGUS Browser & Window Manager (Sprint 1)', () => {
     );
     expect(buildSearchOrUrl('https://www.youtube.com', 'google')).toBe('https://www.youtube.com');
     expect(buildSearchOrUrl('example.com', 'google')).toBe('https://example.com');
+    expect(toEmbeddableYoutubeUrl('https://www.youtube.com/watch?v=rfscVS0vtbw')).toBe(
+      'https://www.youtube-nocookie.com/embed/rfscVS0vtbw'
+    );
+    expect(toEmbeddableYoutubeUrl('https://youtu.be/rfscVS0vtbw')).toBe(
+      'https://www.youtube-nocookie.com/embed/rfscVS0vtbw'
+    );
   });
 
-  it('supports working Back/Forward history, private mode, and honest frame restriction fallback', async () => {
+  it('supports in-OS search, YouTube embed, Back/Forward history, private mode, and Safe Reader', async () => {
     render(
       <BrowserApp
         preferences={BASE_PREFS}
@@ -65,37 +91,60 @@ describe('ARGUS Browser & Window Manager (Sprint 1)', () => {
     const address = screen.getByLabelText('Address Bar') as HTMLInputElement;
     const backBtn = screen.getByLabelText('Back') as HTMLButtonElement;
     const forwardBtn = screen.getByLabelText('Forward') as HTMLButtonElement;
-
     expect(backBtn.disabled).toBe(true);
 
-    // Navigate to YouTube -> reachable but iframe-blocked with honest fallback
-    fireEvent.change(address, { target: { value: 'https://www.youtube.com' } });
+    // 1. Live search directly inside ARGUS Browser tab
+    fireEvent.change(address, { target: { value: 'Python programming' } });
     fireEvent.click(screen.getByText('Go'));
-
     await waitFor(() => {
-      expect(screen.getByText(/Frame Embedding Blocked/i)).toBeInTheDocument();
+      expect(screen.getByText('Python (programming language)')).toBeInTheDocument();
     });
     expect(backBtn.disabled).toBe(false);
 
-    fireEvent.click(screen.getByText(/Open in Native Browser Window/i));
-    expect(argusBridge.openBrowserWindow).toHaveBeenCalledWith('https://www.youtube.com');
-
-    // Back returns to homepage; Forward returns to YouTube
-    fireEvent.click(backBtn);
-    expect(address.value).toBe('https://www.google.com');
-    expect(forwardBtn.disabled).toBe(false);
-
-    fireEvent.click(forwardBtn);
-    expect(address.value).toBe('https://www.youtube.com');
-
-    // Private mode skips recording history
-    fireEvent.click(screen.getByText('Standard'));
-    expect(screen.getByText('Private')).toBeInTheDocument();
-    fireEvent.change(address, { target: { value: 'https://example.com' } });
+    // 2. YouTube watch URL renders inside the tab via youtube-nocookie.com/embed
+    fireEvent.change(address, { target: { value: 'https://www.youtube.com/watch?v=rfscVS0vtbw' } });
     fireEvent.click(screen.getByText('Go'));
     await waitFor(() => {
-      expect(screen.getByTitle('ARGUS Integrated Browser Viewport')).toBeInTheDocument();
+      const frame = screen.getByTitle('ARGUS Integrated Browser Viewport') as HTMLIFrameElement;
+      expect(frame.src).toContain('youtube-nocookie.com/embed/rfscVS0vtbw');
     });
+
+    // 3. Back returns to search results; Forward returns to YouTube embed
+    fireEvent.click(backBtn);
+    await waitFor(() => {
+      expect(screen.getByText('Python (programming language)')).toBeInTheDocument();
+    });
+    expect(forwardBtn.disabled).toBe(false);
+    fireEvent.click(forwardBtn);
+    await waitFor(() => {
+      const frame = screen.getByTitle('ARGUS Integrated Browser Viewport') as HTMLIFrameElement;
+      expect(frame.src).toContain('youtube-nocookie.com/embed/rfscVS0vtbw');
+    });
+
+    // 4. Frame-blocked site opens Safe Reader directly inside the tab
+    fireEvent.change(address, { target: { value: 'https://github.com' } });
+    vi.spyOn(argusBridge, 'probeUrl').mockResolvedValueOnce({
+      url: 'https://github.com',
+      reachable: true,
+      statusCode: 200,
+      latencyMs: 40,
+      embeddableInIframe: false,
+      restrictionReason: 'Site restricts framing via Content-Security-Policy (frame-ancestors)',
+      finalUrl: 'https://github.com',
+      error: null,
+    });
+    fireEvent.click(screen.getByText('Go'));
+    await waitFor(() => {
+      expect(screen.getByText(/Frame Embedding Blocked/i)).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByText(/Read Inside ARGUS Browser/i));
+    await waitFor(() => {
+      expect(screen.getByText(/over 100 million developers/i)).toBeInTheDocument();
+    });
+
+    // 5. Private mode toggle
+    fireEvent.click(screen.getByText('Standard'));
+    expect(screen.getByText('Private')).toBeInTheDocument();
   });
 
   it('supports window snapping, minimize/restore tray, and Alt+Tab switcher', async () => {

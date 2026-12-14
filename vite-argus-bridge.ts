@@ -536,6 +536,139 @@ export function argusDevBridgePlugin(): Plugin {
             }
             return;
           }
+          if (route === 'browser/search') {
+            const query = String(body.query ?? '').trim();
+            if (!query) {
+              sendJson(res, 400, { error: 'Search query required' });
+              return;
+            }
+            const encoded = encodeURIComponent(query);
+            const results: Array<{ title: string; url: string; snippet: string; source: string }> = [];
+
+            const [ddgRes, wikiRes] = await Promise.allSettled([
+              fetch(`https://api.duckduckgo.com/?q=${encoded}&format=json&no_html=1`),
+              fetch(
+                `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encoded}&srlimit=8&format=json`
+              ),
+            ]);
+
+            if (ddgRes.status === 'fulfilled' && ddgRes.value.ok) {
+              const dj = (await ddgRes.value.json()) as {
+                Heading?: string;
+                AbstractText?: string;
+                AbstractURL?: string;
+                RelatedTopics?: Array<{ Text?: string; FirstURL?: string }>;
+              };
+              if (dj.AbstractURL && dj.AbstractText) {
+                results.push({
+                  title: dj.Heading || query,
+                  url: dj.AbstractURL,
+                  snippet: dj.AbstractText,
+                  source: 'DuckDuckGo Instant Answer',
+                });
+              }
+              for (const topic of (dj.RelatedTopics ?? []).slice(0, 4)) {
+                if (topic.FirstURL && topic.Text) {
+                  results.push({
+                    title: topic.Text.split(' - ')[0] || topic.Text.slice(0, 60),
+                    url: topic.FirstURL,
+                    snippet: topic.Text,
+                    source: 'DuckDuckGo Topic',
+                  });
+                }
+              }
+            }
+
+            if (wikiRes.status === 'fulfilled' && wikiRes.value.ok) {
+              const wj = (await wikiRes.value.json()) as {
+                query?: { search?: Array<{ title: string; snippet: string; pageid: number }> };
+              };
+              for (const item of wj.query?.search ?? []) {
+                const cleanSnippet = item.snippet.replace(/<[^>]+>/g, '');
+                const url = `https://en.wikipedia.org/wiki/${encodeURIComponent(item.title.replace(/ /g, '_'))}`;
+                if (!results.some((r) => r.url === url)) {
+                  results.push({
+                    title: item.title,
+                    url,
+                    snippet: cleanSnippet,
+                    source: 'Wikipedia (In-Browser Viewable)',
+                  });
+                }
+              }
+            }
+
+            sendJson(res, 200, {
+              query,
+              results,
+              googleUrl: `https://www.google.com/search?q=${encoded}`,
+              duckduckgoUrl: `https://duckduckgo.com/?q=${encoded}`,
+            });
+            return;
+          }
+          if (route === 'browser/reader') {
+            const rawUrl = String(body.url ?? '');
+            if (!/^https?:\/\//i.test(rawUrl)) {
+              sendJson(res, 400, { error: 'Only http:// and https:// URLs are supported.' });
+              return;
+            }
+            try {
+              const resp = await fetch(rawUrl, {
+                headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) ARGUS-OS/0.1' },
+              });
+              const html = await resp.text();
+              const decodeHtml = (s: string) =>
+                s
+                  .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+                  .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+                  .replace(/<[^>]+>/g, ' ')
+                  .replace(/&amp;/g, '&')
+                  .replace(/&lt;/g, '<')
+                  .replace(/&gt;/g, '>')
+                  .replace(/&quot;/g, '"')
+                  .replace(/&#39;/g, "'")
+                  .replace(/\s+/g, ' ')
+                  .trim();
+
+              const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+              const title = titleMatch ? decodeHtml(titleMatch[1]) : rawUrl;
+              const pMatches = Array.from(html.matchAll(/<(p|h1|h2|h3|li)[^>]*>([\s\S]*?)<\/\1>/gi))
+                .map((m) => decodeHtml(m[2]))
+                .filter((t) => t.length > 25)
+                .slice(0, 35);
+
+              const linkMatches = Array.from(html.matchAll(/<a[^>]+href=['"]([^'"]+)['"][^>]*>([\s\S]*?)<\/a>/gi))
+                .map((m) => {
+                  let href = m[1];
+                  try {
+                    href = new URL(href, rawUrl).toString();
+                  } catch {
+                    return null;
+                  }
+                  const text = decodeHtml(m[2]);
+                  if (!/^https?:\/\//i.test(href) || text.length < 3) return null;
+                  return { text: text.slice(0, 90), url: href };
+                })
+                .filter((x): x is { text: string; url: string } => x !== null)
+                .slice(0, 20);
+
+              sendJson(res, 200, {
+                url: rawUrl,
+                title,
+                paragraphs: pMatches.length > 0 ? pMatches : ['Page returned no readable text blocks (may require JavaScript rendering).'],
+                links: linkMatches,
+                error: null,
+              });
+            } catch (err: unknown) {
+              sendJson(res, 200, {
+                url: rawUrl,
+                title: rawUrl,
+                paragraphs: [],
+                links: [],
+                error: err instanceof Error ? err.message : 'Failed fetching page',
+              });
+            }
+            return;
+          }
           if (route === 'browser/open-external') {
             const targetUrl = String(body.url ?? '');
             if (!/^https?:\/\//i.test(targetUrl)) {
