@@ -34,7 +34,7 @@ impl Default for ArgusPreferences {
             dock_size: 52,
             dock_autohide: false,
             icon_size: "medium".to_string(),
-            clock24h: true,
+            clock_24h: true,
             font_size: 13,
             default_browser: "firefox".to_string(),
             search_engine: "google".to_string(),
