@@ -1,21 +1,36 @@
 # ARGUS OS — Installation, WSL2 Setup & Troubleshooting Guide
 
-## 1. Running ARGUS OS Right Now (WebView / Vite Dev Mode)
+## 1. Install ARGUS OS as a Windows App (Recommended — No Terminal Needed)
 
-Requires **Node.js 20+** (already installed on this host):
+Double-click **`Install-ARGUS-OS.bat`** in the project root (or run in PowerShell):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\packaging\windows\Install-ARGUS-OS.ps1 -LaunchAfterInstall
+```
+
+This installs ARGUS OS into `%LOCALAPPDATA%\Programs\ARGUS OS\`, adds **ARGUS OS** to your **Windows Start Menu** and **Desktop** with the ARGUS icon, and registers an uninstaller in **Windows Settings -> Apps -> Installed apps**. Once installed, open **ARGUS OS** directly from your Start Menu or Desktop anytime—no `npm run dev` needed.
+
+To uninstall later, use **Windows Settings -> Installed apps -> ARGUS OS -> Uninstall** (or run `packaging\windows\Uninstall-ARGUS-OS.ps1`).
+
+---
+
+## 2. Running in Developer Mode (Vite Hot Reload)
+
+Requires **Node.js 20+**:
 
 ```powershell
 npm install
 npm run dev
 ```
 
-Then open `http://127.0.0.1:5173` in Microsoft Edge / WebView2 (or run `npm test` / `npm run build`).
+Then open `http://127.0.0.1:5173` in Microsoft Edge (or run `npm test` / `npm run build`).
 
 ---
 
-## 2. Building the Native Windows Tauri 2 Desktop App (`.exe` / `.msi`)
+## 3. Building the Native Windows Tauri 2 Installer (`.msi` / `.exe`)
 
-Tauri 2 requires the **Rust toolchain** and **Microsoft C++ Build Tools** (MSVC linker):
+- **Option A (GitHub Actions — Zero Local C++ Install):** Run the **`ARGUS OS Windows Installer (Tauri 2)`** workflow (`.github/workflows/release.yml`) in GitHub Actions to generate downloadable `.msi` and `-setup.exe` installers.
+- **Option B (Local Compilation):** Tauri 2 requires **Rust** and **Microsoft C++ Build Tools** (MSVC linker):
 
 1. Install **Microsoft Visual Studio 2022 Build Tools** (select *Desktop development with C++*):
    ```powershell

@@ -20,13 +20,8 @@ ARGUS OS is a Linux-powered Windows 10/11 desktop computing environment built wi
 
 ---
 
-## Quick Start
+## Install & Open Like a Windows App
 
-```powershell
-npm install
-npm test
-npm run build
-npm run dev
-```
+Double-click **`Install-ARGUS-OS.bat`** (or run `.\packaging\windows\Install-ARGUS-OS.ps1 -LaunchAfterInstall`) to install **ARGUS OS** into your **Windows Start Menu** and **Desktop**—open it anytime with one click without running `npm run dev`.
 
-For native Tauri 2 `.exe`/`.msi` compilation (`npm run tauri dev`) and WSL2 Ubuntu setup (`wsl --install -d Ubuntu`), see [docs/argus-installation.md](docs/argus-installation.md).
+For developers (`npm test`, `npm run build`, `npm run dev`) or building the native Tauri 2 `.msi`/`.exe` installer (`.github/workflows/release.yml`), see [docs/argus-installation.md](docs/argus-installation.md).
